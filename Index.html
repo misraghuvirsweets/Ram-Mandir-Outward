@@ -1,0 +1,412 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+  <title>Raghuvir Sweets — Outward Transfer</title>
+  <link href="https://fonts.googleapis.com/css2?family=Fraunces:wght@600&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <style>
+    :root{ --bg:#F3EDE2; --surface:#fff; --text:#261E16; --text-soft:#706254; --border:#DFD2BF;
+           --c:#2C4A5E; --c-soft:#DCE6EA; --err:#A63C19; --ok:#3D5E26; --radius:16px; }
+    *{ box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
+    html,body{ margin:0; background:var(--bg); color:var(--text); font-family:'Inter',sans-serif; }
+    .wrap{ max-width:1050px; margin:0 auto; padding:20px 16px 40px; }
+    header{ text-align:center; margin-bottom:14px; }
+    header h1{ font-family:'Fraunces',serif; font-size:26px; margin:0; }
+    header p{ margin:3px 0 0; font-size:13px; color:var(--text-soft); font-weight:500; }
+
+    .route{ display:flex; align-items:center; justify-content:center; gap:12px; background:var(--surface);
+            border:1px solid var(--border); border-radius:var(--radius); padding:14px; margin-bottom:14px; }
+    .route .br{ flex:1; text-align:center; padding:10px; border-radius:10px; font-weight:700; font-size:14px; }
+    .route .from{ background:var(--c-soft); color:var(--c); }
+    .route .to{ background:var(--c); color:#fff; }
+    .route .arrow{ font-size:22px; color:var(--c); font-weight:700; }
+    .route small{ display:block; font-size:10px; font-weight:600; opacity:.75; text-transform:uppercase; letter-spacing:.05em; }
+
+    .name-row{ display:flex; gap:8px; margin-bottom:14px; }
+    .name-row input{ flex:1; padding:11px 14px; border:1px solid var(--border); border-radius:10px; font-size:14px; font-family:inherit; }
+
+    .grid{ display:grid; grid-template-columns:1fr 1.15fr; gap:18px; }
+    @media (max-width:768px){ .grid{ grid-template-columns:1fr; } }
+    .panel{ background:var(--surface); border:1px solid var(--border); border-radius:var(--radius); overflow:hidden; box-shadow:0 6px 20px rgba(0,0,0,.04); display:flex; flex-direction:column; }
+    .panel-head{ display:flex; justify-content:space-between; align-items:center; padding:14px 18px; font-family:'Fraunces',serif; font-size:18px; border-bottom:1px solid var(--border); background:var(--c-soft); color:var(--c); }
+    .panel-body{ padding:18px; display:flex; flex-direction:column; gap:14px; flex:1; }
+
+    .idle-bar{ background:#EFE9DE; border-radius:8px; height:8px; overflow:hidden; }
+    .idle-fill{ background:var(--c); height:100%; width:100%; transition:width 1s linear; }
+    .lock-badge{ display:none; justify-content:center; gap:8px; background:var(--c); color:#fff; padding:14px; border-radius:12px; font-weight:700; }
+    .lock-badge.active{ display:flex; }
+
+    .scan-box{ padding:26px 16px; text-align:center; border:2px dashed var(--c); border-radius:12px; cursor:pointer;
+               display:flex; flex-direction:column; gap:4px; background:var(--c-soft); color:var(--c); }
+    .scan-box strong{ font-size:16px; } .scan-box span{ font-size:12px; opacity:.85; }
+    .scan-box:active{ transform:scale(.97); }
+
+    .last-card{ background:#FAF7F2; border:1px solid var(--border); border-left:5px solid var(--c); border-radius:12px; padding:14px; }
+    .last-card label{ font-size:11px; font-weight:700; text-transform:uppercase; color:var(--text-soft); }
+    .last-card h3{ font-family:'Fraunces',serif; font-size:20px; margin:4px 0; }
+    .meta{ font-size:13px; font-weight:600; color:var(--c); display:flex; justify-content:space-between; }
+
+    .totals{ display:flex; gap:10px; }
+    .totals div{ flex:1; background:#FAF7F2; border:1px solid var(--border); border-radius:10px; padding:10px; text-align:center; }
+    .totals b{ display:block; font-size:20px; color:var(--c); }
+    .totals span{ font-size:11px; color:var(--text-soft); font-weight:700; text-transform:uppercase; }
+
+    .hist{ border:1px solid var(--border); border-radius:12px; background:#FAF7F2; min-height:260px; max-height:400px; overflow-y:auto; padding:4px 14px; flex:1; }
+    .row{ display:flex; justify-content:space-between; align-items:center; font-size:13.5px; padding:12px 0; border-bottom:1px dashed var(--border); }
+    .row:last-child{ border-bottom:none; }
+    .row .l{ display:flex; flex-direction:column; gap:2px; }
+    .row .r{ display:flex; align-items:center; gap:10px; }
+    .qty{ font-weight:700; color:var(--c); background:var(--c-soft); padding:4px 8px; border-radius:6px; }
+    .del{ background:#F2E8DB; border:none; color:#9E2F11; font-weight:700; width:26px; height:26px; border-radius:50%; cursor:pointer; }
+    .empty{ text-align:center; color:#888; padding:20px; font-size:13px; }
+
+    .btn{ width:100%; padding:15px; border:none; border-radius:10px; font-size:15px; font-weight:700; font-family:inherit; color:#fff; cursor:pointer; background:var(--c); }
+    .btn:disabled{ opacity:.6; }
+    .status{ min-height:18px; font-size:13px; font-weight:600; text-align:center; }
+    .status.success{ color:var(--ok); } .status.error{ color:var(--err); }
+
+    #scanner-modal{ position:fixed; inset:0; background:var(--bg); z-index:9999; display:none; flex-direction:column; }
+    #scanner-modal.active{ display:flex; }
+    .cam{ height:50vh; position:relative; background:#000; overflow:hidden; }
+    #scanner-viewport{ position:absolute; inset:0; }
+    #scanner-viewport video, #scanner-viewport canvas{ position:absolute; inset:0; width:100%!important; height:100%!important; object-fit:cover; }
+    .cam-top{ position:absolute; top:0; left:0; right:0; z-index:3; display:flex; justify-content:space-between; align-items:center; padding:12px 16px; background:linear-gradient(to bottom,rgba(0,0,0,.7),transparent); color:#fff; font-weight:600; font-size:14px; }
+    .cam-top button{ background:rgba(255,255,255,.25); color:#fff; border:none; border-radius:8px; padding:8px 14px; font-weight:600; }
+    .guide{ position:absolute; top:50%; left:50%; transform:translate(-50%,-50%); width:80%; max-width:300px; height:120px; border:3px solid #6FA3C4; border-radius:12px; box-shadow:0 0 0 2000px rgba(0,0,0,.55); z-index:2; pointer-events:none; }
+    .cam-bottom{ height:50vh; padding:16px; display:flex; flex-direction:column; gap:12px; background:#fff; border-top:3px solid var(--c); overflow-y:auto; }
+    #split-mini{ border:1px solid var(--border); border-radius:10px; background:#FAF7F2; padding:8px; font-size:13px; overflow-y:auto; flex:1; }
+
+    .pop-bg{ position:fixed; inset:0; background:rgba(20,16,12,.45); backdrop-filter:blur(8px); z-index:10000; display:flex; align-items:center; justify-content:center; padding:16px; opacity:0; pointer-events:none; transition:opacity .2s; }
+    .pop-bg.open{ opacity:1; pointer-events:auto; }
+    .pop{ background:#fff; width:100%; max-width:360px; border-radius:20px; padding:22px; }
+    .pop h3{ font-family:'Fraunces',serif; font-size:22px; margin:0 0 4px; text-align:center; }
+    .pop .cat{ font-size:12px; text-transform:uppercase; color:var(--text-soft); text-align:center; font-weight:700; margin-bottom:18px; }
+    .pop .inbox{ background:#FCFAF6; border:1px solid var(--border); border-radius:12px; padding:12px; margin-bottom:16px; }
+    .pop .inbox label{ display:block; font-size:11px; text-transform:uppercase; font-weight:700; color:var(--text-soft); text-align:center; }
+    .pop input{ width:100%; font-size:26px; font-weight:700; border:none; background:transparent; text-align:center; outline:none; font-family:inherit; }
+    .pop .cancel{ background:#EFE9DE; color:var(--text); margin-top:10px; }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <header>
+      <h1>Raghuvir Sweets</h1>
+      <p>Outward Transfer Dashboard</p>
+    </header>
+
+    <div class="route">
+      <div class="br from"><small>From</small>Ram Mandir</div>
+      <div class="arrow">➜</div>
+      <div class="br to"><small>To</small>Vishrambagh</div>
+    </div>
+
+    <div class="name-row">
+      <input id="scanned-by" type="text" placeholder="Scanned by (staff name) — optional" onchange="saveName()">
+    </div>
+
+    <div class="grid">
+      <div class="panel">
+        <div class="panel-head"><span>📦 Outward Scanner</span><span id="idle-label" style="font-size:12px;font-family:Inter">Inactivity: 3m 00s</span></div>
+        <div class="panel-body">
+          <div class="idle-bar"><div id="idle-fill" class="idle-fill"></div></div>
+          <div id="lock-badge" class="lock-badge"><span>⏱ Scan Lockout:</span><span id="lock-count">3</span>s</div>
+          <div class="scan-box" onclick="openCamera()">
+            <strong>⚡ BLUETOOTH / CAMERA SCANNER</strong>
+            <span>Scan barcode directly or tap for camera</span>
+          </div>
+          <div class="last-card">
+            <label>Scanned Item Preview</label>
+            <h3 id="pv-name">---</h3>
+            <div class="meta"><span id="pv-code">Code: ---</span><span id="pv-qty">Weight: --- kg</span></div>
+          </div>
+          <div class="totals">
+            <div><b id="t-items">0</b><span>Items</span></div>
+            <div><b id="t-kg">0</b><span>Total kg</span></div>
+          </div>
+        </div>
+      </div>
+
+      <div class="panel">
+        <div class="panel-head"><span>📋 Outward Batch</span><span id="count-tag" style="font-size:13px">0 Items</span></div>
+        <div class="panel-body">
+          <div id="hist" class="hist"></div>
+          <button id="save-btn" class="btn" type="button" onclick="saveBatch()">🚀 Save Outward Transfer</button>
+          <div id="status" class="status"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div id="scanner-modal">
+    <div class="cam">
+      <div id="scanner-viewport"></div>
+      <div class="cam-top"><span>📷 Live Camera</span><button type="button" onclick="closeCamera()">✕ Done / Close</button></div>
+      <div class="guide"></div>
+    </div>
+    <div class="cam-bottom">
+      <div class="last-card">
+        <label>Detected Item</label>
+        <h3 id="sp-name">Ready to Scan...</h3>
+        <div class="meta"><span id="sp-code">Barcode: ---</span><span id="sp-qty">Weight: --- kg</span></div>
+      </div>
+      <div id="split-mini">No items scanned yet.</div>
+    </div>
+  </div>
+
+  <div id="pop-bg" class="pop-bg">
+    <div class="pop">
+      <h3 id="pop-name">Product</h3>
+      <div id="pop-cat" class="cat">Category</div>
+      <div class="inbox">
+        <label>Enter Weight / Quantity (kg)</label>
+        <input id="pop-qty" type="number" step="any" value="1" onkeydown="if(event.key==='Enter')popDone()">
+      </div>
+      <button class="btn" type="button" onclick="popDone()">✔️ ADD ITEM</button>
+      <button class="btn cancel" type="button" onclick="popCancel()">Cancel</button>
+    </div>
+  </div>
+
+  <script src="https://cdn.jsdelivr.net/npm/@ericblade/quagga2/dist/quagga.min.js"></script>
+  <script>
+    function $(id){ return document.getElementById(id); }
+
+    // ⬇⬇ PASTE YOUR APPS SCRIPT WEB APP /exec URL HERE ⬇⬇
+    var APPS_SCRIPT_URL = "PASTE_YOUR_WEB_APP_EXEC_URL_HERE";
+
+    var SAVE_CHUNK_SIZE = 15;
+    var STORAGE_KEY = "raghuvir_pending_outward_v1";
+    var NAME_KEY = "raghuvir_outward_staff";
+
+    var batch = [];          // newest first
+    var current = null;
+    var onCooldown = false, cdInterval = null;
+
+    /* ---------- SERVER CALLS (JSONP to Apps Script) ---------- */
+    var jsonpN = 0;
+    function jsonp(params){
+      return new Promise(function(res, rej){
+        var cb = "jcb_" + (++jsonpN) + "_" + Date.now();
+        var s = document.createElement("script");
+        var t = setTimeout(function(){ done(); rej(new Error("Timeout")); }, 15000);
+        function done(){ clearTimeout(t); try{ delete window[cb]; }catch(e){} if(s.parentNode) s.parentNode.removeChild(s); }
+        window[cb] = function(d){ done(); res(d); };
+        s.src = APPS_SCRIPT_URL + "?" + Object.keys(params).map(function(k){ return encodeURIComponent(k)+"="+encodeURIComponent(params[k]); }).join("&") + "&callback=" + cb;
+        s.onerror = function(){ done(); rej(new Error("Network Error")); };
+        document.body.appendChild(s);
+      });
+    }
+    function apiLookup(code){
+      return jsonp({ action:"lookup", barcode:code });
+    }
+    function apiSave(items, tNo, who){
+      return jsonp({ action:"saveBatch", batch:JSON.stringify(items), transferNo:tNo, scannedBy:who });
+    }
+
+    /* ---------- INACTIVITY ---------- */
+    var IDLE = 180, idleLeft = IDLE;
+    function resetIdle(){ idleLeft = IDLE; drawIdle(); }
+    function drawIdle(){
+      var m = Math.floor(idleLeft/60), s = idleLeft%60;
+      $("idle-label").innerText = "Inactivity: " + m + "m " + (s<10?"0":"") + s + "s";
+      $("idle-fill").style.width = (idleLeft/IDLE*100) + "%";
+    }
+    setInterval(function(){
+      idleLeft--;
+      if (idleLeft <= 0){ if (batch.length) setStatus("⚠️ Idle 3 mins. Please save the outward batch.", "error"); resetIdle(); }
+      else drawIdle();
+    }, 1000);
+    ["click","touchstart"].forEach(function(ev){ window.addEventListener(ev, resetIdle); });
+
+    /* ---------- BLUETOOTH HID SCANNER ---------- */
+    var btBuf = "", btTimer = null;
+    window.addEventListener("keydown", function(e){
+      resetIdle();
+      if (document.activeElement && document.activeElement.tagName === "INPUT") return;
+      if (onCooldown){ btBuf = ""; return; }
+      if (e.key === "Enter"){
+        var txt = btBuf.trim(); btBuf = "";
+        if (txt){ startLock(); handleScan(txt); }
+      } else if (e.key.length === 1){
+        btBuf += e.key;
+        clearTimeout(btTimer);
+        btTimer = setTimeout(function(){ btBuf = ""; }, 100);
+      }
+    });
+
+    function startLock(){
+      onCooldown = true;
+      var left = 3;
+      $("lock-count").innerText = left;
+      $("lock-badge").classList.add("active");
+      clearInterval(cdInterval);
+      cdInterval = setInterval(function(){
+        left--;
+        if (left <= 0){ clearInterval(cdInterval); $("lock-badge").classList.remove("active"); onCooldown = false; }
+        else $("lock-count").innerText = left;
+      }, 1000);
+    }
+
+    /* ---------- BARCODE PARSING (same as Dispatch) ---------- */
+    function parseCode(raw){
+      var c = String(raw).trim().replace(/^[$#£₤\s]+/g, "");
+      if (c.length <= 4) return { code:c, weight:null };
+      var code = c.substring(0,4), w = c.substring(4), val;
+      if (w.length >= 3){ var b = w.padStart(4,"0"); val = parseFloat(b.slice(0,-3) + "." + b.slice(-3)); }
+      else val = parseFloat(w);
+      return { code:code, weight: isNaN(val) ? null : val };
+    }
+
+    function handleScan(raw){
+      if (navigator.vibrate) navigator.vibrate(50);
+      var p = parseCode(raw);
+      current = { barcode:p.code, qty: p.weight !== null ? p.weight : 1, product:"Code: " + p.code, category:"Loading..." };
+      setStatus("⚡ Fetching item: " + p.code + "...", "success");
+
+      apiLookup(p.code).then(function(r){
+        if (r && r.success && r.data){ current.product = r.data.name; current.category = r.data.category; }
+        else { current.product = "Item (" + p.code + ")"; current.category = "Master Missing"; }
+        next();
+      }).catch(function(){ current.category = "Offline"; next(); });
+
+      function next(){
+        if (p.weight !== null) addItem(current.qty);
+        else {
+          $("pop-name").innerText = current.product;
+          $("pop-cat").innerText = current.category;
+          $("pop-qty").value = "1";
+          $("pop-bg").classList.add("open");
+          setTimeout(function(){ $("pop-qty").focus(); $("pop-qty").select(); }, 100);
+        }
+      }
+    }
+
+    function popDone(){
+      var q = parseFloat($("pop-qty").value);
+      if (isNaN(q) || q <= 0){ alert("Please enter a valid weight / quantity!"); return; }
+      $("pop-bg").classList.remove("open");
+      $("pop-qty").blur();
+      addItem(q);
+    }
+    function popCancel(){ $("pop-bg").classList.remove("open"); $("pop-qty").blur(); }
+
+    function addItem(q){
+      var it = { barcode:current.barcode, product:current.product, category:current.category, qty:q };
+      batch.unshift(it);
+      $("pv-name").innerText = $("sp-name").innerText = it.product;
+      $("pv-code").innerText = "Code: " + it.barcode;
+      $("sp-code").innerText = "Barcode: " + it.barcode;
+      $("pv-qty").innerText = $("sp-qty").innerText = "Weight: " + it.qty + " kg";
+      persist(); render();
+      setStatus("✅ Added: " + it.product + " (" + it.qty + " kg)", "success");
+    }
+
+    function delItem(i){ batch.splice(i,1); persist(); render(); setStatus("Entry removed.", "success"); }
+
+    function esc(s){ return String(s).replace(/[&<>"]/g, function(c){ return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]; }); }
+
+    function render(){
+      $("count-tag").innerText = batch.length + " Items";
+      $("t-items").innerText = batch.length;
+      var kg = batch.reduce(function(a,b){ return a + (Number(b.qty)||0); }, 0);
+      $("t-kg").innerText = Math.round(kg*1000)/1000;
+      if (!batch.length){
+        $("hist").innerHTML = '<div class="empty">No entries in current outward batch yet.</div>';
+        $("split-mini").innerHTML = "No items scanned yet.";
+        return;
+      }
+      var h = "", m = "";
+      batch.forEach(function(e, i){
+        h += '<div class="row"><div class="l"><strong>' + esc(e.product) + '</strong><span style="color:var(--text-soft);font-size:11px">Code: ' + esc(e.barcode) + ' | ' + esc(e.category) + '</span></div>' +
+             '<div class="r"><span class="qty">' + e.qty + ' kg</span><button class="del" type="button" onclick="delItem(' + i + ')">✕</button></div></div>';
+        m += '<div style="padding:4px 0;border-bottom:1px solid #EFE9DE;display:flex;justify-content:space-between"><span><strong>' + esc(e.product) + '</strong> (' + esc(e.barcode) + ')</span><span style="font-weight:700;color:var(--c)">' + e.qty + ' kg</span></div>';
+      });
+      $("hist").innerHTML = h; $("split-mini").innerHTML = m;
+    }
+
+    /* ---------- CAMERA (Quagga) ---------- */
+    var camOn = false;
+    function initQuagga(fm){
+      Quagga.init({
+        inputStream:{ name:"Live", type:"LiveStream", target:$("scanner-viewport"),
+          constraints:{ facingMode:fm, width:{min:640, ideal:1280}, height:{min:480, ideal:720} } },
+        locator:{ patchSize:"medium", halfSample:true },
+        decoder:{ readers:["code_128_reader","ean_reader","code_39_reader","upc_reader"] }
+      }, function(err){
+        if (err){
+          if (typeof fm === "object") return initQuagga("environment");
+          if (fm === "environment") return initQuagga("user");
+          alert("Unable to open camera. Please check camera permissions."); return;
+        }
+        Quagga.start(); camOn = true;
+      });
+    }
+    function onHit(r){
+      if (!camOn || onCooldown) return;
+      var c = r && r.codeResult && r.codeResult.code;
+      if (c){ startLock(); handleScan(c); }
+    }
+    function openCamera(){
+      if ($("scanner-modal").classList.contains("active")) return;
+      onCooldown = false;
+      $("scanner-modal").classList.add("active");
+      setTimeout(function(){ initQuagga({ exact:"environment" }); Quagga.onDetected(onHit); }, 200);
+    }
+    function closeCamera(){
+      camOn = false; onCooldown = false;
+      try{ Quagga.offDetected(onHit); Quagga.stop(); }catch(e){}
+      $("scanner-modal").classList.remove("active");
+    }
+
+    /* ---------- SAVE (chunked, same Transfer No for whole batch) ---------- */
+    function makeTransferNo(){
+      var d = new Date(), p = function(n){ return (n<10?"0":"") + n; };
+      return "OUT-" + d.getFullYear() + p(d.getMonth()+1) + p(d.getDate()) + "-" + p(d.getHours()) + p(d.getMinutes()) + p(d.getSeconds());
+    }
+
+    async function saveBatch(){
+      if (!batch.length){ setStatus("Outward batch is empty.", "error"); return; }
+      if (!confirm("Save " + batch.length + " items as Outward: Ram Mandir ➜ Vishrambagh?")) return;
+      var btn = $("save-btn"); btn.disabled = true;
+      var toSend = batch.slice().reverse();     // oldest first = scan order
+      var chunks = [];
+      for (var i = 0; i < toSend.length; i += SAVE_CHUNK_SIZE) chunks.push(toSend.slice(i, i + SAVE_CHUNK_SIZE));
+      var tNo = makeTransferNo(), who = $("scanned-by").value.trim(), saved = 0;
+      setStatus("Uploading... (0/" + toSend.length + ")", "");
+
+      for (var c = 0; c < chunks.length; c++){
+        try {
+          var r = await apiSave(chunks[c], tNo, who);
+          if (!(r && r.success)) throw new Error(r && r.error ? r.error : "Save failed");
+          saved += chunks[c].length;
+          setStatus("Uploading... (" + saved + "/" + toSend.length + ")", "");
+        } catch (err){
+          batch = toSend.slice(saved).reverse();
+          persist(); render();
+          setStatus("⚠️ Saved " + saved + "/" + toSend.length + ". Remaining items kept — tap Save again. (" + err.message + ")", "error");
+          btn.disabled = false; return;
+        }
+      }
+      alert("✅ Outward " + tNo + " saved: " + saved + " items (Ram Mandir ➜ Vishrambagh)");
+      batch = []; persist(); render();
+      setStatus("Saved transfer " + tNo, "success");
+      btn.disabled = false;
+    }
+
+    function setStatus(msg, cls){ $("status").innerText = msg; $("status").className = "status " + (cls||""); }
+    function persist(){ try{ localStorage.setItem(STORAGE_KEY, JSON.stringify(batch)); }catch(e){} }
+    function saveName(){ try{ localStorage.setItem(NAME_KEY, $("scanned-by").value.trim()); }catch(e){} }
+
+    (function init(){
+      try{
+        var s = JSON.parse(localStorage.getItem(STORAGE_KEY) || "[]");
+        if (Array.isArray(s) && s.length){ batch = s; setStatus("Restored " + s.length + " unsaved item(s).", "success"); }
+        $("scanned-by").value = localStorage.getItem(NAME_KEY) || "";
+      }catch(e){}
+      render(); drawIdle();
+      if (APPS_SCRIPT_URL.indexOf("script.google.com") === -1)
+        setStatus("⚠️ APPS_SCRIPT_URL not set in index.html — lookup/save will not work.", "error");
+    })();
+  </script>
+</body>
+</html>
