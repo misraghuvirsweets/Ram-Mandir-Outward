@@ -66,6 +66,20 @@
     .status{ min-height:18px; font-size:13px; font-weight:600; text-align:center; }
     .status.success{ color:var(--ok); } .status.error{ color:var(--err); }
 
+    .manual{ background:#FAF7F2; border:1px solid var(--border); border-radius:12px; padding:14px; display:flex; flex-direction:column; gap:10px; }
+    .manual label{ font-size:11px; font-weight:700; text-transform:uppercase; color:var(--text-soft); }
+    .manual input{ width:100%; padding:11px 12px; border:1px solid var(--border); border-radius:10px; font-size:15px; font-family:inherit; background:#fff; }
+    .msel{ position:relative; }
+    .mlist{ display:none; position:absolute; left:0; right:0; top:100%; z-index:50; background:#fff; border:1px solid var(--border); border-radius:10px; max-height:260px; overflow-y:auto; box-shadow:0 10px 25px rgba(0,0,0,.12); margin-top:4px; }
+    .mlist.open{ display:block; }
+    .mopt{ padding:10px 12px; border-bottom:1px solid #F0EAE0; cursor:pointer; font-size:14px; }
+    .mopt:active, .mopt.hl{ background:var(--c-soft); }
+    .mopt small{ display:block; color:var(--text-soft); font-size:11px; }
+    .mrow{ display:flex; gap:8px; }
+    .mrow input{ flex:1; }
+    .mrow .btn{ width:auto; padding:11px 18px; font-size:14px; }
+    .link-btn{ background:none; border:none; color:var(--c); font-weight:700; font-size:13px; cursor:pointer; text-decoration:underline; padding:4px; }
+
     #scanner-modal{ position:fixed; inset:0; background:var(--bg); z-index:9999; display:none; flex-direction:column; }
     #scanner-modal.active{ display:flex; }
     .cam{ height:50vh; position:relative; background:#000; overflow:hidden; }
@@ -124,6 +138,23 @@
             <div><b id="t-items">0</b><span>Items</span></div>
             <div><b id="t-kg">0</b><span>Total kg</span></div>
           </div>
+
+          <div class="manual" id="manual-card">
+            <label>✍️ Manual Entry (scan na ho to)</label>
+            <div class="msel">
+              <input id="m-search" type="text" autocomplete="off" placeholder="Item name ya code search karo..."
+                     oninput="mFilter()" onfocus="mFilter()" onkeydown="mKey(event)">
+              <div id="m-list" class="mlist"></div>
+            </div>
+            <div class="mrow">
+              <input id="m-qty" type="number" step="any" min="0" placeholder="Qty (kg)" onkeydown="if(event.key==='Enter')mAdd()">
+              <button class="btn" type="button" onclick="mAdd()">➕ Add</button>
+            </div>
+            <div style="display:flex;justify-content:space-between;align-items:center">
+              <span id="m-info" style="font-size:12px;color:var(--text-soft)">Loading item list...</span>
+              <button class="link-btn" type="button" onclick="loadProducts(true)">🔄 Refresh list</button>
+            </div>
+          </div>
         </div>
       </div>
 
@@ -163,6 +194,7 @@
         <input id="pop-qty" type="number" step="any" value="1" onkeydown="if(event.key==='Enter')popDone()">
       </div>
       <button class="btn" type="button" onclick="popDone()">✔️ ADD ITEM</button>
+      <button id="pop-manual" class="btn cancel" type="button" style="display:none" onclick="popToManual()">🔍 Item galat / nahi mila? List se chuno</button>
       <button class="btn cancel" type="button" onclick="popCancel()">Cancel</button>
     </div>
   </div>
@@ -275,6 +307,7 @@
           $("pop-name").innerText = current.product;
           $("pop-cat").innerText = current.category;
           $("pop-qty").value = "1";
+          $("pop-manual").style.display = "block";
           $("pop-bg").classList.add("open");
           setTimeout(function(){ $("pop-qty").focus(); $("pop-qty").select(); }, 100);
         }
@@ -393,6 +426,73 @@
       btn.disabled = false;
     }
 
+    /* ---------- MANUAL ENTRY (searchable dropdown) ---------- */
+    var PRODUCTS_KEY = "raghuvir_outward_products_v1";
+    var products = [], mSelected = null, mMatches = [], mHl = -1;
+
+    function loadProducts(force){
+      try{ var c = JSON.parse(localStorage.getItem(PRODUCTS_KEY) || "[]"); if (c.length && !force){ products = c; mInfo(); } }catch(e){}
+      if (APPS_SCRIPT_URL.indexOf("script.google.com") === -1) return;
+      $("m-info").innerText = "Loading item list...";
+      jsonp({ action:"getProducts" }).then(function(r){
+        if (r && r.success){ products = r.data || []; try{ localStorage.setItem(PRODUCTS_KEY, JSON.stringify(products)); }catch(e){} mInfo(); }
+        else $("m-info").innerText = "List load failed: " + (r && r.message || "");
+      }).catch(function(){ $("m-info").innerText = products.length ? (products.length + " items (offline copy)") : "List load failed — Refresh dabao"; });
+    }
+    function mInfo(){ $("m-info").innerText = products.length + " items available"; }
+
+    function mFilter(){
+      var q = $("m-search").value.trim().toLowerCase();
+      if (mSelected && $("m-search").value !== mLabel(mSelected)) mSelected = null;
+      mMatches = (q ? products.filter(function(p){
+        return p.name.toLowerCase().indexOf(q) !== -1 || String(p.barcode).toLowerCase().indexOf(q) !== -1 || String(p.category).toLowerCase().indexOf(q) !== -1;
+      }) : products).slice(0, 60);
+      mHl = -1;
+      var box = $("m-list");
+      if (!mMatches.length){ box.innerHTML = '<div class="mopt" style="color:#888">No item found</div>'; box.classList.add("open"); return; }
+      box.innerHTML = mMatches.map(function(p, i){
+        return '<div class="mopt" data-i="' + i + '" onmousedown="mPick(' + i + ')">' + esc(p.name) + '<small>Code: ' + esc(p.barcode || "-") + ' | ' + esc(p.category) + (p.unit ? ' | ' + esc(p.unit) : '') + '</small></div>';
+      }).join("");
+      box.classList.add("open");
+    }
+    function mLabel(p){ return p.name + " (" + (p.barcode || "-") + ")"; }
+    function mPick(i){
+      mSelected = mMatches[i];
+      $("m-search").value = mLabel(mSelected);
+      $("m-list").classList.remove("open");
+      $("m-qty").focus();
+    }
+    function mKey(e){
+      var opts = $("m-list").querySelectorAll(".mopt[data-i]");
+      if (e.key === "ArrowDown" || e.key === "ArrowUp"){
+        e.preventDefault();
+        mHl = Math.max(0, Math.min(opts.length - 1, mHl + (e.key === "ArrowDown" ? 1 : -1)));
+        opts.forEach(function(o, k){ o.classList.toggle("hl", k === mHl); });
+        if (opts[mHl]) opts[mHl].scrollIntoView({ block:"nearest" });
+      } else if (e.key === "Enter"){
+        e.preventDefault();
+        if (mHl >= 0) mPick(mHl); else if (mMatches.length === 1) mPick(0);
+      } else if (e.key === "Escape") $("m-list").classList.remove("open");
+    }
+    document.addEventListener("click", function(e){ if (!e.target.closest(".msel")) $("m-list").classList.remove("open"); });
+
+    function mAdd(){
+      if (!mSelected){ alert("Pehle list se item select karo."); $("m-search").focus(); return; }
+      var q = parseFloat($("m-qty").value);
+      if (isNaN(q) || q <= 0){ alert("Valid weight / quantity daalo."); $("m-qty").focus(); return; }
+      current = { barcode: mSelected.barcode, product: mSelected.name, category: mSelected.category };
+      addItem(q);
+      mSelected = null; $("m-search").value = ""; $("m-qty").value = "";
+      $("m-search").focus();
+    }
+
+    function popToManual(){
+      popCancel();
+      $("m-search").value = "";
+      document.getElementById("manual-card").scrollIntoView({ behavior:"smooth", block:"center" });
+      setTimeout(function(){ $("m-search").focus(); mFilter(); }, 300);
+    }
+
     function setStatus(msg, cls){ $("status").innerText = msg; $("status").className = "status " + (cls||""); }
     function persist(){ try{ localStorage.setItem(STORAGE_KEY, JSON.stringify(batch)); }catch(e){} }
     function saveName(){ try{ localStorage.setItem(NAME_KEY, $("scanned-by").value.trim()); }catch(e){} }
@@ -403,7 +503,7 @@
         if (Array.isArray(s) && s.length){ batch = s; setStatus("Restored " + s.length + " unsaved item(s).", "success"); }
         $("scanned-by").value = localStorage.getItem(NAME_KEY) || "";
       }catch(e){}
-      render(); drawIdle();
+      render(); drawIdle(); loadProducts(false);
       if (APPS_SCRIPT_URL.indexOf("script.google.com") === -1)
         setStatus("⚠️ APPS_SCRIPT_URL not set in index.html — lookup/save will not work.", "error");
     })();
