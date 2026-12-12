@@ -217,11 +217,11 @@
 
     /* ---------- SERVER CALLS (JSONP to Apps Script) ---------- */
     var jsonpN = 0;
-    function jsonp(params, timeoutMs){
+    function jsonp(params){
       return new Promise(function(res, rej){
         var cb = "jcb_" + (++jsonpN) + "_" + Date.now();
         var s = document.createElement("script");
-        var t = setTimeout(function(){ done(); rej(new Error("Timeout")); }, timeoutMs || 20000);
+        var t = setTimeout(function(){ done(); rej(new Error("Timeout")); }, 15000);
         function done(){ clearTimeout(t); try{ delete window[cb]; }catch(e){} if(s.parentNode) s.parentNode.removeChild(s); }
         window[cb] = function(d){ done(); res(d); };
         s.src = APPS_SCRIPT_URL + "?" + Object.keys(params).map(function(k){ return encodeURIComponent(k)+"="+encodeURIComponent(params[k]); }).join("&") + "&callback=" + cb;
@@ -263,7 +263,7 @@
       } else if (e.key.length === 1){
         btBuf += e.key;
         clearTimeout(btTimer);
-        btTimer = setTimeout(function(){ btBuf = ""; }, 1500);
+        btTimer = setTimeout(function(){ btBuf = ""; }, 100);
       }
     });
 
@@ -280,76 +280,63 @@
       }, 1000);
     }
 
-    /* ---------- BARCODE PARSING ----------
-       Humara label = exactly 9 akshar: R66900500 = R669 + 00.500 kg
-       Baaki har length (EAN 8/12/13, 2008, Kd02, Tdc06...) = poora code, todna nahi */
-    var OWN_CODE_LEN = 4, OWN_LABEL_LEN = 9;
+    /* ---------- BARCODE PARSING (same as Dispatch) ---------- */
+    /* 3 types of barcode:
+       1) Raghuvir / Rajapeth WEIGHT : 9 chars = 4 item code + 5 weight digits
+          R66900500 -> code R669, 00.500 kg   |   817900500 -> code 8179, 00.500 kg
+       2) Raghuvir / Rajapeth PCS    : 4 chars item code only (Rr08, R501, 8202) -> qty popup
+       3) OTHER (EAN etc.)           : 8 / 12 / 13 digit full barcode (8908015474323) -> whole code lookup */
     function parseCode(raw){
-      var c = String(raw).trim().replace(/^[$#£₤\s]+/g, "");
-      if (c.length !== OWN_LABEL_LEN || !/^\d+$/.test(c.substring(OWN_CODE_LEN))) return { code:c, weight:null };
-      var code = c.substring(0,4), w = c.substring(4), val;
-      if (w.length >= 3){ var b = w.padStart(4,"0"); val = parseFloat(b.slice(0,-3) + "." + b.slice(-3)); }
-      else val = parseFloat(w);
-      return { code:code, weight: isNaN(val) ? null : val };
+      var c = String(raw).trim().replace(/[$#£₤\s]+/g, "");
+      if (/^[A-Za-z0-9]{4}\d{5}$/.test(c)){
+        var code = c.substring(0,4), w = c.substring(4);          // "00500"
+        var val = parseFloat(w.slice(0,2) + "." + w.slice(2));    // 00.500 -> 0.5
+        if (val > 0) return { code:code, weight:val, full:c };
+      }
+      return { code:c, weight:null, full:c };
     }
+
+    /* ---------- INSTANT LOCAL LOOKUP (no network wait) ---------- */
+    var pMap = {};
+    function normKey(x){
+      var c = String(x || "").replace(/[$#&£₤\s]/g, "");
+      if (/^\d+$/.test(c)) return String(parseInt(c, 10));   // "0091" == "91"
+      return c.toUpperCase();                                 // "rr08" == "RR08"
+    }
+    function buildMap(){
+      pMap = {};
+      products.forEach(function(p){
+        if (p.pid) pMap[normKey(p.pid)] = pMap[normKey(p.pid)] || p;
+      });
+      products.forEach(function(p){ if (p.barcode) pMap[normKey(p.barcode)] = p; });  // code wins over pid
+    }
+    function localFind(code){ return code ? (pMap[normKey(code)] || null) : null; }
 
     function unitOf(u){ var s = String(u || "").trim().toLowerCase(); return s ? s : "kg"; }
     function isPcs(u){ return unitOf(u) === "pcs"; }
     function fmtQty(q, u){ return q + " " + (isPcs(u) ? "pcs" : unitOf(u)); }
 
-    // FAST: item list phone me hai -> server ka intezaar nahi
-    function normCode(c){
-      c = String(c == null ? "" : c).replace(/[$#&£₤]/g, "").trim();
-      if (/^\d+$/.test(c)) return c.replace(/^0+(?=\d)/, "");
-      return c.toUpperCase();
-    }
-    var codeIndex = {};
-    function buildIndex(){
-      codeIndex = {};
-      products.forEach(function(p){ [p.barcode, p.pid].forEach(function(c){ var k = normCode(c); if (k && !codeIndex[k]) codeIndex[k] = p; }); });
-    }
-    function localLookup(full){
-      if (!products.length) return null;                     // list abhi nahi aayi -> server se
-      var hit = codeIndex[normCode(full)];
-      if (hit) return { success:true, data:hit, weight:null };
-      var p = parseCode(full);
-      if (p.code !== full){
-        var own = codeIndex[normCode(p.code)];
-        if (own) return { success:true, data:own, weight:p.weight };
-        return { success:false, itemCode:p.code, weight:p.weight };
-      }
-      return { success:false, itemCode:full, weight:null };
-    }
-
     function handleScan(raw){
       if (navigator.vibrate) navigator.vibrate(50);
-      var full = String(raw).trim().replace(/^[$#£₤\s]+/g, "");
-      var p = { code:full, weight:null };
-      current = { barcode:full, qty:1, product:"Code: " + full, category:"Loading...", unit:"kg" };
-      setStatus("⚡ Scanned: " + full, "success");
+      var p = parseCode(raw);
+      // Weight barcode ka 4-digit code na mile to poora code try karo (koi 9-digit EAN ho sakta hai)
+      var hit = localFind(p.code);
+      if (!hit && p.weight !== null){ var h2 = localFind(p.full); if (h2){ hit = h2; p = { code:p.full, weight:null, full:p.full }; } }
+      current = { barcode:p.code, qty: p.weight !== null ? p.weight : 1, product:"Code: " + p.code, category:"Loading...", unit:"kg" };
 
-      var local = localLookup(full);
-      (local ? Promise.resolve(local) : apiLookup(full)).then(function(r){
-        if (r && r.success && r.data){
-          current.barcode = r.data.barcode || r.data.pid || full;
-          current.product = r.data.name; current.category = r.data.category; current.unit = unitOf(r.data.unit);
-          p.weight = (r.weight > 0) ? r.weight : null;
-        } else {
-          current.barcode = (r && r.itemCode) || full;
-          current.product = "Item (" + current.barcode + ")"; current.category = "Master Missing";
-          p.weight = (r && r.weight > 0) ? r.weight : null;
-        }
-        current.qty = p.weight !== null ? p.weight : 1;
+      if (hit){   // ⚡ instant — from phone's saved list
+        current.product = hit.name; current.category = hit.category; current.unit = unitOf(hit.unit);
+        next(); return;
+      }
+      setStatus("⚡ Fetching item: " + p.code + "...", "success");
+      apiLookup(p.code).then(function(r){
+        if (r && r.success && r.data){ current.product = r.data.name; current.category = r.data.category; current.unit = unitOf(r.data.unit); }
+        else { current.product = "Item (" + p.code + ")"; current.category = "Master Missing"; }
         next();
-      }).catch(function(){
-        var q = parseCode(full);
-        current.barcode = q.code; current.product = "Item (" + q.code + ")"; current.category = "Offline";
-        p.weight = q.weight; current.qty = q.weight !== null ? q.weight : 1;
-        next();
-      });
+      }).catch(function(){ current.product = "Item (" + p.code + ")"; current.category = "Offline"; next(); });
 
       function next(){
-        if (p.weight !== null && !isPcs(current.unit)) addItem(current.qty);
+        if (p.weight !== null) addItem(current.qty);
         else {
           $("pop-name").innerText = current.product;
           $("pop-cat").innerText = current.category;
@@ -416,7 +403,7 @@
         inputStream:{ name:"Live", type:"LiveStream", target:$("scanner-viewport"),
           constraints:{ facingMode:fm, width:{min:640, ideal:1280}, height:{min:480, ideal:720} } },
         locator:{ patchSize:"medium", halfSample:true },
-        decoder:{ readers:["code_128_reader","ean_reader","code_39_reader","upc_reader"] }
+        decoder:{ readers:["code_128_reader","ean_reader","ean_8_reader","code_39_reader","upc_reader"] }
       }, function(err){
         if (err){
           if (typeof fm === "object") return initQuagga("environment");
@@ -483,15 +470,15 @@
     var products = [], mSelected = null, mMatches = [], mHl = -1;
 
     function loadProducts(force){
-      try{ var c = JSON.parse(localStorage.getItem(PRODUCTS_KEY) || "[]"); if (c.length){ products = c; mInfo(); } }catch(e){}
+      try{ var c = JSON.parse(localStorage.getItem(PRODUCTS_KEY) || "[]"); if (c.length && !force){ products = c; buildMap(); mInfo(); } }catch(e){}
       if (APPS_SCRIPT_URL.indexOf("script.google.com") === -1) return;
       $("m-info").innerText = "Loading item list...";
-      jsonp({ action:"getProducts" }, 90000).then(function(r){
-        if (r && r.success){ products = r.data || []; buildIndex(); try{ localStorage.setItem(PRODUCTS_KEY, JSON.stringify(products)); }catch(e){} mInfo(); }
+      jsonp({ action:"getProducts" }).then(function(r){
+        if (r && r.success){ products = r.data || []; buildMap(); try{ localStorage.setItem(PRODUCTS_KEY, JSON.stringify(products)); }catch(e){} mInfo(); }
         else $("m-info").innerText = "List load failed: " + (r && r.message || "");
       }).catch(function(){ $("m-info").innerText = products.length ? (products.length + " items (offline copy)") : "List load failed — Refresh dabao"; });
     }
-    function mInfo(){ buildIndex(); $("m-info").innerText = products.length + " items available"; }
+    function mInfo(){ $("m-info").innerText = products.length + " items available"; }
 
     function mFilter(){
       var q = $("m-search").value.trim().toLowerCase();
