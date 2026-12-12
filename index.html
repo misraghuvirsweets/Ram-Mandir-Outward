@@ -125,6 +125,9 @@
         <div class="panel-body">
           <div class="idle-bar"><div id="idle-fill" class="idle-fill"></div></div>
           <div id="lock-badge" class="lock-badge"><span>⏱ Scan Lockout:</span><span id="lock-count">3</span>s</div>
+          <input id="scan-input" type="text" inputmode="numeric" autocomplete="off" placeholder="🔫 Scan here / barcode type karke Enter"
+                 onkeydown="scanInputKey(event)"
+                 style="width:100%;padding:14px;font-size:17px;font-weight:700;border:2px solid var(--c);border-radius:12px;text-align:center;font-family:inherit">
           <div class="scan-box" onclick="openCamera()">
             <strong>⚡ BLUETOOTH / CAMERA SCANNER</strong>
             <span>Scan barcode directly or tap for camera</span>
@@ -251,21 +254,42 @@
     }, 1000);
     ["click","touchstart"].forEach(function(ev){ window.addEventListener(ev, resetIdle); });
 
-    /* ---------- BLUETOOTH HID SCANNER ---------- */
-    var btBuf = "", btTimer = null;
+    /* ---------- BLUETOOTH HID SCANNER ----------
+       Old bug: buffer was cleared if keys came >100 ms apart, and keys were
+       thrown away during the 3 s lock -> only the LAST digit reached lookup ("Item (1)").
+       Now: whole code is collected (gap up to 1.5 s), and the 3 s lock only blocks
+       the SAME code being scanned twice. */
+    var btBuf = "", btTimer = null, lastCode = "", lastCodeAt = 0;
+    function acceptScan(code){
+      code = String(code || "").trim();
+      if (!code) return;
+      var now = Date.now();
+      if (code === lastCode && now - lastCodeAt < 3000){ setStatus("Same barcode again within 3s — ignored.", "error"); return; }
+      lastCode = code; lastCodeAt = now;
+      startLock(); handleScan(code);
+    }
     window.addEventListener("keydown", function(e){
       resetIdle();
-      if (document.activeElement && document.activeElement.tagName === "INPUT") return;
-      if (onCooldown){ btBuf = ""; return; }
+      var ae = document.activeElement;
+      if (ae && (ae.tagName === "INPUT" || ae.tagName === "TEXTAREA") && ae.id !== "scan-input") return;
+      if ($("pop-bg").classList.contains("open")) return;
+      if (ae && ae.id === "scan-input") return;   // scan box handles itself
       if (e.key === "Enter"){
-        var txt = btBuf.trim(); btBuf = "";
-        if (txt){ startLock(); handleScan(txt); }
+        var txt = btBuf; btBuf = "";
+        acceptScan(txt);
       } else if (e.key.length === 1){
         btBuf += e.key;
         clearTimeout(btTimer);
-        btTimer = setTimeout(function(){ btBuf = ""; }, 100);
+        btTimer = setTimeout(function(){ btBuf = ""; }, 1500);
       }
     });
+    function scanInputKey(e){
+      if (e.key === "Enter"){
+        e.preventDefault();
+        var v = $("scan-input").value; $("scan-input").value = "";
+        acceptScan(v);
+      }
+    }
 
     function startLock(){
       onCooldown = true;
@@ -348,8 +372,10 @@
       $("pop-bg").classList.remove("open");
       $("pop-qty").blur();
       addItem(q);
+      focusScan();
     }
-    function popCancel(){ $("pop-bg").classList.remove("open"); $("pop-qty").blur(); }
+    function popCancel(){ $("pop-bg").classList.remove("open"); $("pop-qty").blur(); focusScan(); }
+    function focusScan(){ if (!$("scanner-modal").classList.contains("active")) setTimeout(function(){ $("scan-input").focus(); }, 50); }
 
     function addItem(q){
       var it = { barcode:current.barcode, product:current.product, category:current.category, qty:q, unit:unitOf(current.unit) };
@@ -394,7 +420,7 @@
         inputStream:{ name:"Live", type:"LiveStream", target:$("scanner-viewport"),
           constraints:{ facingMode:fm, width:{min:640, ideal:1280}, height:{min:480, ideal:720} } },
         locator:{ patchSize:"medium", halfSample:true },
-        decoder:{ readers:["code_128_reader","ean_reader","code_39_reader","upc_reader"] }
+        decoder:{ readers:["ean_reader","ean_8_reader","code_128_reader","code_39_reader","upc_reader"] }
       }, function(err){
         if (err){
           if (typeof fm === "object") return initQuagga("environment");
@@ -404,10 +430,16 @@
         Quagga.start(); camOn = true;
       });
     }
+    // Camera: accept a code only after it is read the same way 2 times (avoids misreads)
+    var camPrev = "", camBusy = false;
     function onHit(r){
-      if (!camOn || onCooldown) return;
+      if (!camOn || camBusy) return;
       var c = r && r.codeResult && r.codeResult.code;
-      if (c){ startLock(); handleScan(c); }
+      if (!c || c.length < 4) return;
+      if (c !== camPrev){ camPrev = c; return; }
+      camPrev = ""; camBusy = true;
+      setTimeout(function(){ camBusy = false; }, 2500);
+      acceptScan(c);
     }
     function openCamera(){
       if ($("scanner-modal").classList.contains("active")) return;
@@ -537,7 +569,7 @@
         if (Array.isArray(s) && s.length){ batch = s; setStatus("Restored " + s.length + " unsaved item(s).", "success"); }
         $("scanned-by").value = localStorage.getItem(NAME_KEY) || "";
       }catch(e){}
-      render(); drawIdle(); loadProducts(false);
+      render(); drawIdle(); loadProducts(false); focusScan();
       if (APPS_SCRIPT_URL.indexOf("script.google.com") === -1)
         setStatus("⚠️ APPS_SCRIPT_URL not set in index.html — lookup/save will not work.", "error");
     })();
