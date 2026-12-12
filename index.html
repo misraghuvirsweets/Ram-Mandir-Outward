@@ -297,7 +297,7 @@
       var full = String(raw).trim().replace(/^[$#£₤\s]+/g, "");
       var weight = null;
       current = { barcode:full, qty:1, product:"Code: " + full, category:"Loading...", unit:"kg" };
-      setStatus("⚡ Fetching item: " + full + "...", "success");
+      setStatus("⚡ Scanned: " + full + " — fetching...", "success");
 
       apiLookup(full).then(function(r){
         if (r && r.success && r.data){
@@ -305,6 +305,16 @@
           current.product = r.data.name; current.category = r.data.category; current.unit = unitOf(r.data.unit);
           weight = (r.weight !== null && r.weight !== undefined && r.weight > 0) ? r.weight : null;
         } else {
+          // Old server (no split) -> try our 4-digit + weight format from the browser side
+          var p = parseCode(full);
+          if (!(r && r.itemCode) && p.code !== full){
+            return apiLookup(p.code).then(function(r2){
+              current.barcode = p.code; weight = p.weight;
+              if (r2 && r2.success && r2.data){ current.product = r2.data.name; current.category = r2.data.category; current.unit = unitOf(r2.data.unit); }
+              else { current.product = "Item (" + p.code + ")"; current.category = "Master Missing"; }
+              next();
+            });
+          }
           current.barcode = (r && r.itemCode) || full;
           current.product = "Item (" + current.barcode + ")"; current.category = "Master Missing";
           weight = (r && r.weight > 0) ? r.weight : null;
