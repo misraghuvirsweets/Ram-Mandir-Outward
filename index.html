@@ -106,7 +106,7 @@
   <div class="wrap">
     <header>
       <h1>Raghuvir Sweets</h1>
-      <p>Outward Transfer Dashboard</p>
+      <p>Outward Transfer Dashboard <span style="opacity:.5;font-size:11px">v5</span></p>
     </header>
 
     <div class="route">
@@ -323,8 +323,11 @@
       current = { barcode:full, qty:1, product:"Code: " + full, category:"Loading...", unit:"kg" };
       setStatus("⚡ Scanned: " + full + " — fetching...", "success");
 
-      var local = localLookup(full);
-      (local ? Promise.resolve(local) : apiLookup(full)).then(function(r){
+      var waitList = (!products.length && productsReady) ? productsReady : Promise.resolve();
+      waitList.then(function(){
+        var local = localLookup(full);
+        return local ? local : apiLookup(full);
+      }).then(function(r){
         if (r && r.success && r.data){
           current.barcode = r.data.barcode || r.data.pid || full;
           current.product = r.data.name; current.category = r.data.category; current.unit = unitOf(r.data.unit);
@@ -493,14 +496,85 @@
     var PRODUCTS_KEY = "raghuvir_outward_products_v3";
     var products = [], mSelected = null, mMatches = [], mHl = -1;
 
+    // FAST path: read Product_Master straight from Google Sheets as CSV (1–3 sec).
+    // Needs the sheet shared as "Anyone with the link — Viewer".
+    // SLOW fallback: Apps Script getProducts.
+    var SHEET_ID = "1xTpOl31SmrbqEnKdtZehuiyBt5JjGikT5hL29IvBoPM";
+    var productsReady = null;
+
+    function parseCSV(t){
+      var rows = [], row = [], f = "", q = false;
+      for (var i = 0; i < t.length; i++){
+        var ch = t[i];
+        if (q){ if (ch === '"'){ if (t[i+1] === '"'){ f += '"'; i++; } else q = false; } else f += ch; }
+        else if (ch === '"') q = true;
+        else if (ch === ','){ row.push(f); f = ""; }
+        else if (ch === '\n'){ row.push(f); rows.push(row); row = []; f = ""; }
+        else if (ch !== '\r') f += ch;
+      }
+      if (f !== "" || row.length){ row.push(f); rows.push(row); }
+      return rows;
+    }
+    function unitNorm(u){
+      var s = String(u || "").trim().toLowerCase().replace(/\./g, "");
+      if (!s || /^(kg|kgs|kilo)/.test(s)) return "kg";
+      if (/^(no|nos|pc|pcs|piece|nag|unit)/.test(s)) return "pcs";
+      if (/^(g|gm|gms|gram|grams)$/.test(s)) return "g";
+      return s;
+    }
+    function productsFromCSV(text){
+      var rows = parseCSV(text);
+      if (rows.length < 2) throw new Error("empty");
+      var h = rows[0].map(function(x){ return String(x).trim().toLowerCase(); });
+      var col = function(n){ return h.indexOf(n.toLowerCase()); };
+      var cName = col("Product Name"), cCode = col("User Defined Code"), cPid = col("Product ID"), cBc = col("Barcode"),
+          cGrp = col("Group"), cSub = col("Sub Group"), cUnit = col("Stock Unit"), cAct = col("Is Active");
+      if (cName === -1) throw new Error("Product Name column missing");
+      var list = [];
+      for (var i = 1; i < rows.length; i++){
+        var r = rows[i], g = function(c){ return c === -1 ? "" : String(r[c] == null ? "" : r[c]).trim(); };
+        if (!g(cName)) continue;
+        if (g(cAct).toLowerCase() === "no") continue;
+        list.push({ barcode:g(cCode), pid:g(cPid), ean:g(cBc), name:g(cName),
+                    category: g(cGrp) || g(cSub) || "General", unit: unitNorm(g(cUnit)) });
+      }
+      list.sort(function(a, b){ return a.name.localeCompare(b.name); });
+      return list;
+    }
+    function fetchCSV(){
+      var url = "https://docs.google.com/spreadsheets/d/" + SHEET_ID + "/gviz/tq?tqx=out:csv&sheet=Product_Master&t=" + Date.now();
+      var ctl = new AbortController(); setTimeout(function(){ ctl.abort(); }, 20000);
+      return fetch(url, { signal: ctl.signal }).then(function(res){
+        if (!res.ok) throw new Error("HTTP " + res.status);
+        return res.text();
+      }).then(function(t){
+        if (/^\s*</.test(t)) throw new Error("Sheet not shared");   // got a login HTML page
+        return productsFromCSV(t);
+      });
+    }
+
     function loadProducts(force){
-      try{ var c = JSON.parse(localStorage.getItem(PRODUCTS_KEY) || "[]"); if (c.length && !force){ products = c; mInfo(); } }catch(e){}
-      if (APPS_SCRIPT_URL.indexOf("script.google.com") === -1) return;
-      $("m-info").innerText = "Loading item list...";
-      jsonp({ action:"getProducts", fresh: force ? "1" : "0" }, 90000).then(function(r){
-        if (r && r.success){ products = r.data || []; buildIndex(); try{ localStorage.setItem(PRODUCTS_KEY, JSON.stringify(products)); }catch(e){} mInfo(); }
-        else $("m-info").innerText = "List load failed: " + (r && r.message || "");
-      }).catch(function(){ $("m-info").innerText = products.length ? (products.length + " items (offline copy)") : "List load failed — Refresh dabao"; });
+      try{ var c = JSON.parse(localStorage.getItem(PRODUCTS_KEY) || "[]"); if (c.length){ products = c; mInfo(); } }catch(e){}
+      $("m-info").innerText = (products.length ? products.length + " items (updating...)" : "Loading item list...");
+      var t0 = Date.now();
+      productsReady = fetchCSV().then(function(list){ return { list:list, src:"sheet" }; })
+        .catch(function(err){
+          console.warn("CSV load failed, using Apps Script:", err);
+          if (APPS_SCRIPT_URL.indexOf("script.google.com") === -1) throw err;
+          return jsonp({ action:"getProducts", fresh: force ? "1" : "0" }, 90000).then(function(r){
+            if (!(r && r.success)) throw new Error(r && r.message || "failed");
+            return { list:r.data || [], src:"script" };
+          });
+        })
+        .then(function(o){
+          products = o.list; buildIndex();
+          try{ localStorage.setItem(PRODUCTS_KEY, JSON.stringify(products)); }catch(e){}
+          $("m-info").innerText = products.length + " items ready (" + ((Date.now() - t0)/1000).toFixed(1) + "s, " + o.src + ")";
+        })
+        .catch(function(){
+          $("m-info").innerText = products.length ? (products.length + " items (offline copy)") : "List load failed — Refresh dabao";
+        });
+      return productsReady;
     }
     function mInfo(){ buildIndex(); $("m-info").innerText = products.length + " items available"; }
 
