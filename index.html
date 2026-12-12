@@ -281,36 +281,46 @@
     }
 
     /* ---------- BARCODE PARSING (same as Dispatch) ---------- */
+    // Offline fallback only — the server decides the real type (full code first, then 4+weight)
+    var OWN_CODE_LEN = 4, OWN_MAX_LEN = 9;
     function parseCode(raw){
       var c = String(raw).trim().replace(/^[$#£₤\s]+/g, "");
-      if (c.length <= 4) return { code:c, weight:null };
-      var code = c.substring(0,4), w = c.substring(4), val;
+      if (c.length <= OWN_CODE_LEN || c.length > OWN_MAX_LEN || !/^\d+$/.test(c.substring(OWN_CODE_LEN))) return { code:c, weight:null };
+      var w = c.substring(OWN_CODE_LEN), val;
       if (w.length >= 3){ var b = w.padStart(4,"0"); val = parseFloat(b.slice(0,-3) + "." + b.slice(-3)); }
       else val = parseFloat(w);
-      return { code:code, weight: isNaN(val) ? null : val };
+      return { code:c.substring(0, OWN_CODE_LEN), weight: isNaN(val) ? null : val };
     }
-
-    function unitOf(u){ var s = String(u || "").trim().toLowerCase(); return s ? s : "kg"; }
-    function isPcs(u){ return unitOf(u) === "pcs"; }
-    function fmtQty(q, u){ return q + " " + (isPcs(u) ? "pcs" : unitOf(u)); }
 
     function handleScan(raw){
       if (navigator.vibrate) navigator.vibrate(50);
-      var p = parseCode(raw);
-      current = { barcode:p.code, qty: p.weight !== null ? p.weight : 1, product:"Code: " + p.code, category:"Loading...", unit:"kg" };
-      setStatus("⚡ Fetching item: " + p.code + "...", "success");
+      var full = String(raw).trim().replace(/^[$#£₤\s]+/g, "");
+      var weight = null;
+      current = { barcode:full, qty:1, product:"Code: " + full, category:"Loading...", unit:"kg" };
+      setStatus("⚡ Fetching item: " + full + "...", "success");
 
-      apiLookup(p.code).then(function(r){
-        if (r && r.success && r.data){ current.product = r.data.name; current.category = r.data.category; current.unit = unitOf(r.data.unit); }
-        else { current.product = "Item (" + p.code + ")"; current.category = "Master Missing"; }
+      apiLookup(full).then(function(r){
+        if (r && r.success && r.data){
+          current.barcode = r.data.barcode || full;
+          current.product = r.data.name; current.category = r.data.category; current.unit = unitOf(r.data.unit);
+          weight = (r.weight !== null && r.weight !== undefined && r.weight > 0) ? r.weight : null;
+        } else {
+          current.barcode = (r && r.itemCode) || full;
+          current.product = "Item (" + current.barcode + ")"; current.category = "Master Missing";
+          weight = (r && r.weight > 0) ? r.weight : null;
+        }
         next();
-      }).catch(function(){ current.category = "Offline"; next(); });
+      }).catch(function(){
+        var p = parseCode(full);
+        current.barcode = p.code; current.product = "Item (" + p.code + ")"; current.category = "Offline";
+        weight = p.weight; next();
+      });
 
       function next(){
-        if (p.weight !== null) addItem(current.qty);
+        if (weight !== null && !isPcs(current.unit)) addItem(weight);
         else {
           $("pop-name").innerText = current.product;
-          $("pop-cat").innerText = current.category;
+          $("pop-cat").innerText = current.category + " | " + current.barcode;
           $("pop-qty").value = "1";
           $("pop-label").innerText = isPcs(current.unit) ? "Enter Quantity (Pcs)" : "Enter Weight (" + unitOf(current.unit) + ")";
           $("pop-qty").step = isPcs(current.unit) ? "1" : "any";
