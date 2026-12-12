@@ -106,7 +106,7 @@
   <div class="wrap">
     <header>
       <h1>Raghuvir Sweets</h1>
-      <p>Outward Transfer Dashboard <span style="opacity:.5;font-size:11px">v6</span></p>
+      <p>Outward Transfer Dashboard</p>
     </header>
 
     <div class="route">
@@ -125,9 +125,6 @@
         <div class="panel-body">
           <div class="idle-bar"><div id="idle-fill" class="idle-fill"></div></div>
           <div id="lock-badge" class="lock-badge"><span>⏱ Scan Lockout:</span><span id="lock-count">3</span>s</div>
-          <input id="scan-input" type="text" inputmode="numeric" autocomplete="off" placeholder="🔫 Scan here / barcode type karke Enter"
-                 onkeydown="scanInputKey(event)"
-                 style="width:100%;padding:14px;font-size:17px;font-weight:700;border:2px solid var(--c);border-radius:12px;text-align:center;font-family:inherit">
           <div class="scan-box" onclick="openCamera()">
             <strong>⚡ BLUETOOTH / CAMERA SCANNER</strong>
             <span>Scan barcode directly or tap for camera</span>
@@ -236,7 +233,7 @@
       return jsonp({ action:"lookup", barcode:code });
     }
     function apiSave(items, tNo, who){
-      return jsonp({ action:"saveBatch", batch:JSON.stringify(items), transferNo:tNo, scannedBy:who }, 60000);
+      return jsonp({ action:"saveBatch", batch:JSON.stringify(items), transferNo:tNo, scannedBy:who });
     }
 
     /* ---------- INACTIVITY ---------- */
@@ -254,42 +251,21 @@
     }, 1000);
     ["click","touchstart"].forEach(function(ev){ window.addEventListener(ev, resetIdle); });
 
-    /* ---------- BLUETOOTH HID SCANNER ----------
-       Old bug: buffer was cleared if keys came >100 ms apart, and keys were
-       thrown away during the 3 s lock -> only the LAST digit reached lookup ("Item (1)").
-       Now: whole code is collected (gap up to 1.5 s), and the 3 s lock only blocks
-       the SAME code being scanned twice. */
-    var btBuf = "", btTimer = null, lastCode = "", lastCodeAt = 0;
-    function acceptScan(code){
-      code = String(code || "").trim();
-      if (!code) return;
-      var now = Date.now();
-      if (code === lastCode && now - lastCodeAt < 3000){ setStatus("Same barcode again within 3s — ignored.", "error"); return; }
-      lastCode = code; lastCodeAt = now;
-      startLock(); handleScan(code);
-    }
+    /* ---------- BLUETOOTH HID SCANNER ---------- */
+    var btBuf = "", btTimer = null;
     window.addEventListener("keydown", function(e){
       resetIdle();
-      var ae = document.activeElement;
-      if (ae && (ae.tagName === "INPUT" || ae.tagName === "TEXTAREA") && ae.id !== "scan-input") return;
-      if ($("pop-bg").classList.contains("open")) return;
-      if (ae && ae.id === "scan-input") return;   // scan box handles itself
+      if (document.activeElement && document.activeElement.tagName === "INPUT") return;
+      if (onCooldown){ btBuf = ""; return; }
       if (e.key === "Enter"){
-        var txt = btBuf; btBuf = "";
-        acceptScan(txt);
+        var txt = btBuf.trim(); btBuf = "";
+        if (txt){ startLock(); handleScan(txt); }
       } else if (e.key.length === 1){
         btBuf += e.key;
         clearTimeout(btTimer);
         btTimer = setTimeout(function(){ btBuf = ""; }, 1500);
       }
     });
-    function scanInputKey(e){
-      if (e.key === "Enter"){
-        e.preventDefault();
-        var v = $("scan-input").value; $("scan-input").value = "";
-        acceptScan(v);
-      }
-    }
 
     function startLock(){
       onCooldown = true;
@@ -304,62 +280,79 @@
       }, 1000);
     }
 
-    /* ---------- BARCODE PARSING (same as Dispatch) ---------- */
-    // Offline fallback only — the server decides the real type (full code first, then 4+weight)
-    // Our label = exactly 9 chars (R66900500 = R669 + 00.500 kg). Every other length is a full code.
+    /* ---------- BARCODE PARSING ----------
+       Humara label = exactly 9 akshar: R66900500 = R669 + 00.500 kg
+       Baaki har length (EAN 8/12/13, 2008, Kd02, Tdc06...) = poora code, todna nahi */
     var OWN_CODE_LEN = 4, OWN_LABEL_LEN = 9;
     function parseCode(raw){
       var c = String(raw).trim().replace(/^[$#£₤\s]+/g, "");
       if (c.length !== OWN_LABEL_LEN || !/^\d+$/.test(c.substring(OWN_CODE_LEN))) return { code:c, weight:null };
-      var w = c.substring(OWN_CODE_LEN), val;
+      var code = c.substring(0,4), w = c.substring(4), val;
       if (w.length >= 3){ var b = w.padStart(4,"0"); val = parseFloat(b.slice(0,-3) + "." + b.slice(-3)); }
       else val = parseFloat(w);
-      return { code:c.substring(0, OWN_CODE_LEN), weight: isNaN(val) ? null : val };
+      return { code:code, weight: isNaN(val) ? null : val };
+    }
+
+    function unitOf(u){ var s = String(u || "").trim().toLowerCase(); return s ? s : "kg"; }
+    function isPcs(u){ return unitOf(u) === "pcs"; }
+    function fmtQty(q, u){ return q + " " + (isPcs(u) ? "pcs" : unitOf(u)); }
+
+    // FAST: item list phone me hai -> server ka intezaar nahi
+    function normCode(c){
+      c = String(c == null ? "" : c).replace(/[$#&£₤]/g, "").trim();
+      if (/^\d+$/.test(c)) return c.replace(/^0+(?=\d)/, "");
+      return c.toUpperCase();
+    }
+    var codeIndex = {};
+    function buildIndex(){
+      codeIndex = {};
+      products.forEach(function(p){ [p.barcode, p.pid].forEach(function(c){ var k = normCode(c); if (k && !codeIndex[k]) codeIndex[k] = p; }); });
+    }
+    function localLookup(full){
+      if (!products.length) return null;                     // list abhi nahi aayi -> server se
+      var hit = codeIndex[normCode(full)];
+      if (hit) return { success:true, data:hit, weight:null };
+      var p = parseCode(full);
+      if (p.code !== full){
+        var own = codeIndex[normCode(p.code)];
+        if (own) return { success:true, data:own, weight:p.weight };
+        return { success:false, itemCode:p.code, weight:p.weight };
+      }
+      return { success:false, itemCode:full, weight:null };
     }
 
     function handleScan(raw){
       if (navigator.vibrate) navigator.vibrate(50);
       var full = String(raw).trim().replace(/^[$#£₤\s]+/g, "");
-      var weight = null;
+      var p = { code:full, weight:null };
       current = { barcode:full, qty:1, product:"Code: " + full, category:"Loading...", unit:"kg" };
-      setStatus("⚡ Scanned: " + full + " — fetching...", "success");
+      setStatus("⚡ Scanned: " + full, "success");
 
-      var waitList = (!products.length && productsReady) ? productsReady : Promise.resolve();
-      waitList.then(function(){
-        var local = localLookup(full);
-        return local ? local : apiLookup(full);
-      }).then(function(r){
+      var local = localLookup(full);
+      (local ? Promise.resolve(local) : apiLookup(full)).then(function(r){
         if (r && r.success && r.data){
           current.barcode = r.data.barcode || r.data.pid || full;
           current.product = r.data.name; current.category = r.data.category; current.unit = unitOf(r.data.unit);
-          weight = (r.weight !== null && r.weight !== undefined && r.weight > 0) ? r.weight : null;
+          p.weight = (r.weight > 0) ? r.weight : null;
         } else {
-          // Old server (no split) -> try our 4-digit + weight format from the browser side
-          var p = parseCode(full);
-          if (!(r && r.itemCode) && p.code !== full){
-            return apiLookup(p.code).then(function(r2){
-              current.barcode = p.code; weight = p.weight;
-              if (r2 && r2.success && r2.data){ current.product = r2.data.name; current.category = r2.data.category; current.unit = unitOf(r2.data.unit); }
-              else { current.product = "Item (" + p.code + ")"; current.category = "Master Missing"; }
-              next();
-            });
-          }
           current.barcode = (r && r.itemCode) || full;
           current.product = "Item (" + current.barcode + ")"; current.category = "Master Missing";
-          weight = (r && r.weight > 0) ? r.weight : null;
+          p.weight = (r && r.weight > 0) ? r.weight : null;
         }
+        current.qty = p.weight !== null ? p.weight : 1;
         next();
       }).catch(function(){
-        var p = parseCode(full);
-        current.barcode = p.code; current.product = "Item (" + p.code + ")"; current.category = "Offline";
-        weight = p.weight; next();
+        var q = parseCode(full);
+        current.barcode = q.code; current.product = "Item (" + q.code + ")"; current.category = "Offline";
+        p.weight = q.weight; current.qty = q.weight !== null ? q.weight : 1;
+        next();
       });
 
       function next(){
-        if (weight !== null && !isPcs(current.unit)) addItem(weight);
+        if (p.weight !== null && !isPcs(current.unit)) addItem(current.qty);
         else {
           $("pop-name").innerText = current.product;
-          $("pop-cat").innerText = current.category + " | " + current.barcode;
+          $("pop-cat").innerText = current.category;
           $("pop-qty").value = "1";
           $("pop-label").innerText = isPcs(current.unit) ? "Enter Quantity (Pcs)" : "Enter Weight (" + unitOf(current.unit) + ")";
           $("pop-qty").step = isPcs(current.unit) ? "1" : "any";
@@ -377,10 +370,8 @@
       $("pop-bg").classList.remove("open");
       $("pop-qty").blur();
       addItem(q);
-      focusScan();
     }
-    function popCancel(){ $("pop-bg").classList.remove("open"); $("pop-qty").blur(); focusScan(); }
-    function focusScan(){ if (!$("scanner-modal").classList.contains("active")) setTimeout(function(){ $("scan-input").focus(); }, 50); }
+    function popCancel(){ $("pop-bg").classList.remove("open"); $("pop-qty").blur(); }
 
     function addItem(q){
       var it = { barcode:current.barcode, product:current.product, category:current.category, qty:q, unit:unitOf(current.unit) };
@@ -425,7 +416,7 @@
         inputStream:{ name:"Live", type:"LiveStream", target:$("scanner-viewport"),
           constraints:{ facingMode:fm, width:{min:640, ideal:1280}, height:{min:480, ideal:720} } },
         locator:{ patchSize:"medium", halfSample:true },
-        decoder:{ readers:["ean_reader","ean_8_reader","code_128_reader","code_39_reader","upc_reader"] }
+        decoder:{ readers:["code_128_reader","ean_reader","code_39_reader","upc_reader"] }
       }, function(err){
         if (err){
           if (typeof fm === "object") return initQuagga("environment");
@@ -435,16 +426,10 @@
         Quagga.start(); camOn = true;
       });
     }
-    // Camera: accept a code only after it is read the same way 2 times (avoids misreads)
-    var camPrev = "", camBusy = false;
     function onHit(r){
-      if (!camOn || camBusy) return;
+      if (!camOn || onCooldown) return;
       var c = r && r.codeResult && r.codeResult.code;
-      if (!c || c.length < 4) return;
-      if (c !== camPrev){ camPrev = c; return; }
-      camPrev = ""; camBusy = true;
-      setTimeout(function(){ camBusy = false; }, 2500);
-      acceptScan(c);
+      if (c){ startLock(); handleScan(c); }
     }
     function openCamera(){
       if ($("scanner-modal").classList.contains("active")) return;
@@ -497,52 +482,16 @@
     var PRODUCTS_KEY = "raghuvir_outward_products_v3";
     var products = [], mSelected = null, mMatches = [], mHl = -1;
 
-    // Item list comes from Apps Script ONCE (server keeps it cached), then every scan is matched
-    // instantly on the phone. A copy stays in the phone, so next time the page opens it is ready at once.
-    var productsReady = null;
     function loadProducts(force){
       try{ var c = JSON.parse(localStorage.getItem(PRODUCTS_KEY) || "[]"); if (c.length){ products = c; mInfo(); } }catch(e){}
       if (APPS_SCRIPT_URL.indexOf("script.google.com") === -1) return;
-      $("m-info").innerText = products.length ? (products.length + " items (updating...)") : "Loading item list...";
-      var t0 = Date.now();
-      productsReady = jsonp({ action:"getProducts", fresh: force ? "1" : "0" }, 90000).then(function(r){
-        if (!(r && r.success)) throw new Error(r && r.message || "failed");
-        products = r.data || []; buildIndex();
-        try{ localStorage.setItem(PRODUCTS_KEY, JSON.stringify(products)); }catch(e){}
-        $("m-info").innerText = products.length + " items ready (" + ((Date.now() - t0)/1000).toFixed(1) + "s)";
-      }).catch(function(){
-        $("m-info").innerText = products.length ? (products.length + " items (offline copy)") : "List load failed — Refresh dabao";
-      });
-      return productsReady;
+      $("m-info").innerText = "Loading item list...";
+      jsonp({ action:"getProducts" }, 90000).then(function(r){
+        if (r && r.success){ products = r.data || []; buildIndex(); try{ localStorage.setItem(PRODUCTS_KEY, JSON.stringify(products)); }catch(e){} mInfo(); }
+        else $("m-info").innerText = "List load failed: " + (r && r.message || "");
+      }).catch(function(){ $("m-info").innerText = products.length ? (products.length + " items (offline copy)") : "List load failed — Refresh dabao"; });
     }
     function mInfo(){ buildIndex(); $("m-info").innerText = products.length + " items available"; }
-
-    /* ---------- INSTANT LOCAL LOOKUP (no server wait) ---------- */
-    var codeIndex = null;
-    function normCode(c){
-      c = String(c == null ? "" : c).replace(/[\$#&£₤]/g, "").trim();
-      if (/^\d+$/.test(c)) return String(c.replace(/^0+(?=\d)/, ""));
-      return c.toUpperCase();
-    }
-    function buildIndex(){
-      codeIndex = {};
-      products.forEach(function(p){
-        [p.barcode, p.pid, p.ean].forEach(function(c){ var k = normCode(c); if (k && !codeIndex[k]) codeIndex[k] = p; });
-      });
-    }
-    // Same rules as server: full code first, then 4-char code + weight (only for codes up to 9 chars)
-    function localLookup(full){
-      if (!codeIndex || !products.length) return null;
-      var hit = codeIndex[normCode(full)];
-      if (hit) return { success:true, data:hit, weight:null };
-      var p = parseCode(full);
-      if (p.code !== full){
-        var own = codeIndex[normCode(p.code)];
-        if (own) return { success:true, data:own, weight:p.weight };
-        return { success:false, itemCode:p.code, weight:p.weight };
-      }
-      return { success:false, itemCode:full, weight:null };
-    }
 
     function mFilter(){
       var q = $("m-search").value.trim().toLowerCase();
@@ -610,7 +559,7 @@
         if (Array.isArray(s) && s.length){ batch = s; setStatus("Restored " + s.length + " unsaved item(s).", "success"); }
         $("scanned-by").value = localStorage.getItem(NAME_KEY) || "";
       }catch(e){}
-      render(); drawIdle(); loadProducts(false); focusScan();
+      render(); drawIdle(); loadProducts(false);
       if (APPS_SCRIPT_URL.indexOf("script.google.com") === -1)
         setStatus("⚠️ APPS_SCRIPT_URL not set in index.html — lookup/save will not work.", "error");
     })();
