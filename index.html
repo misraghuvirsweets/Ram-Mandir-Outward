@@ -220,11 +220,11 @@
 
     /* ---------- SERVER CALLS (JSONP to Apps Script) ---------- */
     var jsonpN = 0;
-    function jsonp(params){
+    function jsonp(params, timeoutMs){
       return new Promise(function(res, rej){
         var cb = "jcb_" + (++jsonpN) + "_" + Date.now();
         var s = document.createElement("script");
-        var t = setTimeout(function(){ done(); rej(new Error("Timeout")); }, 15000);
+        var t = setTimeout(function(){ done(); rej(new Error("Timeout")); }, timeoutMs || 20000);
         function done(){ clearTimeout(t); try{ delete window[cb]; }catch(e){} if(s.parentNode) s.parentNode.removeChild(s); }
         window[cb] = function(d){ done(); res(d); };
         s.src = APPS_SCRIPT_URL + "?" + Object.keys(params).map(function(k){ return encodeURIComponent(k)+"="+encodeURIComponent(params[k]); }).join("&") + "&callback=" + cb;
@@ -236,7 +236,7 @@
       return jsonp({ action:"lookup", barcode:code });
     }
     function apiSave(items, tNo, who){
-      return jsonp({ action:"saveBatch", batch:JSON.stringify(items), transferNo:tNo, scannedBy:who });
+      return jsonp({ action:"saveBatch", batch:JSON.stringify(items), transferNo:tNo, scannedBy:who }, 60000);
     }
 
     /* ---------- INACTIVITY ---------- */
@@ -323,9 +323,10 @@
       current = { barcode:full, qty:1, product:"Code: " + full, category:"Loading...", unit:"kg" };
       setStatus("⚡ Scanned: " + full + " — fetching...", "success");
 
-      apiLookup(full).then(function(r){
+      var local = localLookup(full);
+      (local ? Promise.resolve(local) : apiLookup(full)).then(function(r){
         if (r && r.success && r.data){
-          current.barcode = r.data.barcode || full;
+          current.barcode = r.data.barcode || r.data.pid || full;
           current.product = r.data.name; current.category = r.data.category; current.unit = unitOf(r.data.unit);
           weight = (r.weight !== null && r.weight !== undefined && r.weight > 0) ? r.weight : null;
         } else {
@@ -489,19 +490,46 @@
     }
 
     /* ---------- MANUAL ENTRY (searchable dropdown) ---------- */
-    var PRODUCTS_KEY = "raghuvir_outward_products_v2";
+    var PRODUCTS_KEY = "raghuvir_outward_products_v3";
     var products = [], mSelected = null, mMatches = [], mHl = -1;
 
     function loadProducts(force){
       try{ var c = JSON.parse(localStorage.getItem(PRODUCTS_KEY) || "[]"); if (c.length && !force){ products = c; mInfo(); } }catch(e){}
       if (APPS_SCRIPT_URL.indexOf("script.google.com") === -1) return;
       $("m-info").innerText = "Loading item list...";
-      jsonp({ action:"getProducts" }).then(function(r){
-        if (r && r.success){ products = r.data || []; try{ localStorage.setItem(PRODUCTS_KEY, JSON.stringify(products)); }catch(e){} mInfo(); }
+      jsonp({ action:"getProducts", fresh: force ? "1" : "0" }, 90000).then(function(r){
+        if (r && r.success){ products = r.data || []; buildIndex(); try{ localStorage.setItem(PRODUCTS_KEY, JSON.stringify(products)); }catch(e){} mInfo(); }
         else $("m-info").innerText = "List load failed: " + (r && r.message || "");
       }).catch(function(){ $("m-info").innerText = products.length ? (products.length + " items (offline copy)") : "List load failed — Refresh dabao"; });
     }
-    function mInfo(){ $("m-info").innerText = products.length + " items available"; }
+    function mInfo(){ buildIndex(); $("m-info").innerText = products.length + " items available"; }
+
+    /* ---------- INSTANT LOCAL LOOKUP (no server wait) ---------- */
+    var codeIndex = null;
+    function normCode(c){
+      c = String(c == null ? "" : c).replace(/[\$#&£₤]/g, "").trim();
+      if (/^\d+$/.test(c)) return String(c.replace(/^0+(?=\d)/, ""));
+      return c.toUpperCase();
+    }
+    function buildIndex(){
+      codeIndex = {};
+      products.forEach(function(p){
+        [p.barcode, p.pid, p.ean].forEach(function(c){ var k = normCode(c); if (k && !codeIndex[k]) codeIndex[k] = p; });
+      });
+    }
+    // Same rules as server: full code first, then 4-char code + weight (only for codes up to 9 chars)
+    function localLookup(full){
+      if (!codeIndex || !products.length) return null;
+      var hit = codeIndex[normCode(full)];
+      if (hit) return { success:true, data:hit, weight:null };
+      var p = parseCode(full);
+      if (p.code !== full){
+        var own = codeIndex[normCode(p.code)];
+        if (own) return { success:true, data:own, weight:p.weight };
+        return { success:false, itemCode:p.code, weight:p.weight };
+      }
+      return { success:false, itemCode:full, weight:null };
+    }
 
     function mFilter(){
       var q = $("m-search").value.trim().toLowerCase();
