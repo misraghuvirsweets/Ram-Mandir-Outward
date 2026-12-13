@@ -80,6 +80,24 @@
     .mrow .btn{ width:auto; padding:11px 18px; font-size:14px; }
     .link-btn{ background:none; border:none; color:var(--c); font-weight:700; font-size:13px; cursor:pointer; text-decoration:underline; padding:4px; }
 
+    .hist-wrap{ margin-top:18px; }
+    .hist-tools{ display:flex; gap:8px; align-items:center; flex-wrap:wrap; }
+    .hist-tools select, .hist-tools input{ padding:9px 10px; border:1px solid var(--border); border-radius:10px; font-family:inherit; font-size:14px; background:#fff; }
+    .hist-tools input{ flex:1; min-width:140px; }
+    .hist-tools .btn{ width:auto; padding:9px 16px; font-size:14px; }
+    .tr-card{ border:1px solid var(--border); border-radius:12px; margin-top:12px; overflow:hidden; background:#fff; }
+    .tr-head{ display:flex; justify-content:space-between; align-items:center; gap:8px; padding:12px 14px; background:#FAF7F2; cursor:pointer; }
+    .tr-head b{ font-size:14px; } .tr-head small{ display:block; color:var(--text-soft); font-size:11px; margin-top:2px; }
+    .badge{ font-size:11px; font-weight:700; padding:4px 8px; border-radius:20px; white-space:nowrap; }
+    .badge.ok{ background:#DFE8D5; color:var(--ok); } .badge.pend{ background:#F5E6C8; color:#8A5A00; }
+    .tr-body{ display:none; padding:0 14px; } .tr-card.open .tr-body{ display:block; }
+    .hrow{ display:flex; justify-content:space-between; align-items:center; gap:8px; padding:10px 0; border-bottom:1px dashed var(--border); font-size:13.5px; }
+    .hrow:last-child{ border-bottom:none; }
+    .hrow small{ display:block; color:var(--text-soft); font-size:11px; }
+    .hact{ display:flex; gap:6px; align-items:center; }
+    .ibtn{ border:none; border-radius:8px; padding:6px 10px; font-weight:700; cursor:pointer; font-size:13px; font-family:inherit; }
+    .ibtn.edit{ background:var(--c-soft); color:var(--c); } .ibtn.delb{ background:#F5DFD6; color:var(--err); }
+    .lock{ font-size:11px; font-weight:700; color:var(--ok); text-align:right; }
     #scanner-modal{ position:fixed; inset:0; background:var(--bg); z-index:9999; display:none; flex-direction:column; }
     #scanner-modal.active{ display:flex; }
     .cam{ height:50vh; position:relative; background:#000; overflow:hidden; }
@@ -168,6 +186,24 @@
         </div>
       </div>
     </div>
+
+    <div class="panel hist-wrap">
+      <div class="panel-head"><span>🕘 Outward History</span><span id="h-sum" style="font-size:13px"></span></div>
+      <div class="panel-body">
+        <div class="hist-tools">
+          <select id="h-days" onchange="loadHistory()">
+            <option value="1">Aaj</option>
+            <option value="3">3 din</option>
+            <option value="7" selected>7 din</option>
+            <option value="30">30 din</option>
+          </select>
+          <input id="h-search" type="text" placeholder="Item / Transfer No search..." oninput="renderHistory()">
+          <button class="btn" type="button" onclick="loadHistory()">🔄 Refresh</button>
+        </div>
+        <div style="font-size:12px;color:var(--text-soft)">✏️ Modify / 🗑 Delete sirf tab tak, jab tak Vishrambagh ne Receive nahi kiya. Receive hone ke baad entry lock ho jaati hai.</div>
+        <div id="h-list"><div class="empty">Loading history...</div></div>
+      </div>
+    </div>
   </div>
 
   <div id="scanner-modal">
@@ -217,11 +253,11 @@
 
     /* ---------- SERVER CALLS (JSONP to Apps Script) ---------- */
     var jsonpN = 0;
-    function jsonp(params){
+    function jsonp(params, timeoutMs){
       return new Promise(function(res, rej){
         var cb = "jcb_" + (++jsonpN) + "_" + Date.now();
         var s = document.createElement("script");
-        var t = setTimeout(function(){ done(); rej(new Error("Timeout")); }, 15000);
+        var t = setTimeout(function(){ done(); rej(new Error("Timeout")); }, timeoutMs || 20000);
         function done(){ clearTimeout(t); try{ delete window[cb]; }catch(e){} if(s.parentNode) s.parentNode.removeChild(s); }
         window[cb] = function(d){ done(); res(d); };
         s.src = APPS_SCRIPT_URL + "?" + Object.keys(params).map(function(k){ return encodeURIComponent(k)+"="+encodeURIComponent(params[k]); }).join("&") + "&callback=" + cb;
@@ -263,7 +299,7 @@
       } else if (e.key.length === 1){
         btBuf += e.key;
         clearTimeout(btTimer);
-        btTimer = setTimeout(function(){ btBuf = ""; }, 100);
+        btTimer = setTimeout(function(){ btBuf = ""; }, 1500);
       }
     });
 
@@ -280,63 +316,77 @@
       }, 1000);
     }
 
-    /* ---------- BARCODE PARSING (same as Dispatch) ---------- */
-    /* 3 types of barcode:
-       1) Raghuvir / Rajapeth WEIGHT : 9 chars = 4 item code + 5 weight digits
-          R66900500 -> code R669, 00.500 kg   |   817900500 -> code 8179, 00.500 kg
-       2) Raghuvir / Rajapeth PCS    : 4 chars item code only (Rr08, R501, 8202) -> qty popup
-       3) OTHER (EAN etc.)           : 8 / 12 / 13 digit full barcode (8908015474323) -> whole code lookup */
+    /* ---------- BARCODE PARSING ----------
+       HUMARE CODES: R501 | 8202 | Rr03/RR53 | Ds1/Ds10
+       HUMARA LABEL = humara code + 5 digit weight:  R66900500 = R669 + 0.500 kg,  Ds100250 = Ds1 + 0.250 kg
+       Other material (EAN 8/12/13, Tdc01, Kd02, K1, 2008...) = poora code, kabhi todna nahi */
+    var OWN_CODE_RE = /^(R\d{3}|\d{4}|RR\d{2}|DS\d{1,2})$/i;
+    var WEIGHT_DIGITS = 5;
     function parseCode(raw){
-      var c = String(raw).trim().replace(/[$#£₤\s]+/g, "");
-      if (/^[A-Za-z0-9]{4}\d{5}$/.test(c)){
-        var code = c.substring(0,4), w = c.substring(4);          // "00500"
-        var val = parseFloat(w.slice(0,2) + "." + w.slice(2));    // 00.500 -> 0.5
-        if (val > 0) return { code:code, weight:val, full:c };
-      }
-      return { code:c, weight:null, full:c };
+      var c = String(raw).trim().replace(/^[$#£₤\s]+/g, "");
+      var w = c.slice(-WEIGHT_DIGITS), head = c.slice(0, -WEIGHT_DIGITS);
+      if (c.length > WEIGHT_DIGITS && /^\d{5}$/.test(w) && OWN_CODE_RE.test(head))
+        return { code:head, weight: parseFloat(w.slice(0,2) + "." + w.slice(2)) };
+      return { code:c, weight:null };
     }
-
-    /* ---------- INSTANT LOCAL LOOKUP (no network wait) ---------- */
-    var pMap = {};
-    function normKey(x){
-      var c = String(x || "").replace(/[$#&£₤\s]/g, "");
-      if (/^\d+$/.test(c)) return String(parseInt(c, 10));   // "0091" == "91"
-      return c.toUpperCase();                                 // "rr08" == "RR08"
-    }
-    function buildMap(){
-      pMap = {};
-      products.forEach(function(p){
-        if (p.pid) pMap[normKey(p.pid)] = pMap[normKey(p.pid)] || p;
-      });
-      products.forEach(function(p){ if (p.barcode) pMap[normKey(p.barcode)] = p; });  // code wins over pid
-    }
-    function localFind(code){ return code ? (pMap[normKey(code)] || null) : null; }
 
     function unitOf(u){ var s = String(u || "").trim().toLowerCase(); return s ? s : "kg"; }
     function isPcs(u){ return unitOf(u) === "pcs"; }
     function fmtQty(q, u){ return q + " " + (isPcs(u) ? "pcs" : unitOf(u)); }
 
+    // FAST: item list phone me hai -> server ka intezaar nahi
+    function normCode(c){
+      c = String(c == null ? "" : c).replace(/[$#&£₤]/g, "").trim();
+      if (/^\d+$/.test(c)) return c.replace(/^0+(?=\d)/, "");
+      return c.toUpperCase();
+    }
+    var codeIndex = {};
+    function buildIndex(){
+      codeIndex = {};
+      products.forEach(function(p){ [p.barcode, p.pid].forEach(function(c){ var k = normCode(c); if (k && !codeIndex[k]) codeIndex[k] = p; }); });
+    }
+    function localLookup(full){
+      if (!products.length) return null;                     // list abhi nahi aayi -> server se
+      var hit = codeIndex[normCode(full)];
+      if (hit) return { success:true, data:hit, weight:null };
+      var p = parseCode(full);
+      if (p.code !== full){
+        var own = codeIndex[normCode(p.code)];
+        if (own) return { success:true, data:own, weight:p.weight };
+        return { success:false, itemCode:p.code, weight:p.weight };
+      }
+      return { success:false, itemCode:full, weight:null };
+    }
+
     function handleScan(raw){
       if (navigator.vibrate) navigator.vibrate(50);
-      var p = parseCode(raw);
-      // Weight barcode ka 4-digit code na mile to poora code try karo (koi 9-digit EAN ho sakta hai)
-      var hit = localFind(p.code);
-      if (!hit && p.weight !== null){ var h2 = localFind(p.full); if (h2){ hit = h2; p = { code:p.full, weight:null, full:p.full }; } }
-      current = { barcode:p.code, qty: p.weight !== null ? p.weight : 1, product:"Code: " + p.code, category:"Loading...", unit:"kg" };
+      var full = String(raw).trim().replace(/^[$#£₤\s]+/g, "");
+      var p = { code:full, weight:null };
+      current = { barcode:full, qty:1, product:"Code: " + full, category:"Loading...", unit:"kg" };
+      setStatus("⚡ Scanned: " + full, "success");
 
-      if (hit){   // ⚡ instant — from phone's saved list
-        current.product = hit.name; current.category = hit.category; current.unit = unitOf(hit.unit);
-        next(); return;
-      }
-      setStatus("⚡ Fetching item: " + p.code + "...", "success");
-      apiLookup(p.code).then(function(r){
-        if (r && r.success && r.data){ current.product = r.data.name; current.category = r.data.category; current.unit = unitOf(r.data.unit); }
-        else { current.product = "Item (" + p.code + ")"; current.category = "Master Missing"; }
+      var local = localLookup(full);
+      (local ? Promise.resolve(local) : apiLookup(full)).then(function(r){
+        if (r && r.success && r.data){
+          current.barcode = r.data.barcode || r.data.pid || full;
+          current.product = r.data.name; current.category = r.data.category; current.unit = unitOf(r.data.unit);
+          p.weight = (r.weight > 0) ? r.weight : null;
+        } else {
+          current.barcode = (r && r.itemCode) || full;
+          current.product = "Item (" + current.barcode + ")"; current.category = "Master Missing";
+          p.weight = (r && r.weight > 0) ? r.weight : null;
+        }
+        current.qty = p.weight !== null ? p.weight : 1;
         next();
-      }).catch(function(){ current.product = "Item (" + p.code + ")"; current.category = "Offline"; next(); });
+      }).catch(function(){
+        var q = parseCode(full);
+        current.barcode = q.code; current.product = "Item (" + q.code + ")"; current.category = "Offline";
+        p.weight = q.weight; current.qty = q.weight !== null ? q.weight : 1;
+        next();
+      });
 
       function next(){
-        if (p.weight !== null) addItem(current.qty);
+        if (p.weight !== null && !isPcs(current.unit)) addItem(current.qty);
         else {
           $("pop-name").innerText = current.product;
           $("pop-cat").innerText = current.category;
@@ -403,7 +453,7 @@
         inputStream:{ name:"Live", type:"LiveStream", target:$("scanner-viewport"),
           constraints:{ facingMode:fm, width:{min:640, ideal:1280}, height:{min:480, ideal:720} } },
         locator:{ patchSize:"medium", halfSample:true },
-        decoder:{ readers:["code_128_reader","ean_reader","ean_8_reader","code_39_reader","upc_reader"] }
+        decoder:{ readers:["code_128_reader","ean_reader","code_39_reader","upc_reader"] }
       }, function(err){
         if (err){
           if (typeof fm === "object") return initQuagga("environment");
@@ -462,6 +512,7 @@
       alert("✅ Outward " + tNo + " saved: " + saved + " items (Ram Mandir ➜ Vishrambagh)");
       batch = []; persist(); render();
       setStatus("Saved transfer " + tNo, "success");
+      loadHistory();
       btn.disabled = false;
     }
 
@@ -470,15 +521,15 @@
     var products = [], mSelected = null, mMatches = [], mHl = -1;
 
     function loadProducts(force){
-      try{ var c = JSON.parse(localStorage.getItem(PRODUCTS_KEY) || "[]"); if (c.length && !force){ products = c; buildMap(); mInfo(); } }catch(e){}
+      try{ var c = JSON.parse(localStorage.getItem(PRODUCTS_KEY) || "[]"); if (c.length){ products = c; mInfo(); } }catch(e){}
       if (APPS_SCRIPT_URL.indexOf("script.google.com") === -1) return;
       $("m-info").innerText = "Loading item list...";
-      jsonp({ action:"getProducts" }).then(function(r){
-        if (r && r.success){ products = r.data || []; buildMap(); try{ localStorage.setItem(PRODUCTS_KEY, JSON.stringify(products)); }catch(e){} mInfo(); }
+      jsonp({ action:"getProducts" }, 90000).then(function(r){
+        if (r && r.success){ products = r.data || []; buildIndex(); try{ localStorage.setItem(PRODUCTS_KEY, JSON.stringify(products)); }catch(e){} mInfo(); }
         else $("m-info").innerText = "List load failed: " + (r && r.message || "");
       }).catch(function(){ $("m-info").innerText = products.length ? (products.length + " items (offline copy)") : "List load failed — Refresh dabao"; });
     }
-    function mInfo(){ $("m-info").innerText = products.length + " items available"; }
+    function mInfo(){ buildIndex(); $("m-info").innerText = products.length + " items available"; }
 
     function mFilter(){
       var q = $("m-search").value.trim().toLowerCase();
@@ -536,6 +587,85 @@
       setTimeout(function(){ $("m-search").focus(); mFilter(); }, 300);
     }
 
+
+    /* ---------- HISTORY + MODIFY ---------- */
+    var historyData = [], openCards = {};
+    function loadHistory(){
+      if (APPS_SCRIPT_URL.indexOf("script.google.com") === -1) return;
+      $("h-list").innerHTML = '<div class="empty">Loading history...</div>';
+      jsonp({ action:"getHistory", days: $("h-days").value }, 60000).then(function(r){
+        if (!(r && r.success)) throw new Error(r && r.message || "failed");
+        historyData = r.data || []; renderHistory();
+      }).catch(function(e){ $("h-list").innerHTML = '<div class="empty">History load nahi hui: ' + esc(e.message) + ' — Refresh dabao</div>'; });
+    }
+    function renderHistory(){
+      var q = $("h-search").value.trim().toLowerCase(), html = "", nT = 0, nPend = 0;
+      historyData.forEach(function(g, gi){
+        var items = g.items.filter(function(it){ return !q || it.item.toLowerCase().indexOf(q) !== -1 || it.barcode.toLowerCase().indexOf(q) !== -1 || g.transferNo.toLowerCase().indexOf(q) !== -1; });
+        if (!items.length) return;
+        nT++; if (!g.received) nPend++;
+        var kg = 0, pcs = 0;
+        g.items.forEach(function(it){ if (isPcs(it.unit)) pcs += Number(it.qty)||0; else kg += Number(it.qty)||0; });
+        var tot = [g.items.length + " items", kg ? (Math.round(kg*1000)/1000) + " kg" : "", pcs ? pcs + " pcs" : ""].filter(Boolean).join(" · ");
+        html += '<div class="tr-card' + (openCards[g.transferNo] ? ' open' : '') + '" id="tc-' + gi + '">' +
+          '<div class="tr-head" onclick="toggleCard(' + gi + ')"><div><b>' + esc(g.transferNo) + '</b><small>' + esc(g.time) + (g.by ? ' · ' + esc(g.by) : '') + ' · ' + tot + '</small></div>' +
+          (g.received ? '<span class="badge ok">✅ Received</span>' : '<span class="badge pend">⏳ Pending</span>') + '</div><div class="tr-body">';
+        items.forEach(function(it){
+          var right;
+          if (it.locked){
+            var rv = it.recv || {};
+            right = '<div class="lock">🔒 ' + esc(rv.status || "Received") + (rv.by ? '<br><span style="font-weight:500">' + esc(rv.by) + (rv.at ? ' · ' + esc(rv.at) : '') + '</span>' : '') + '</div>';
+          } else {
+            right = '<div class="hact"><button class="ibtn edit" type="button" onclick="editHist(' + gi + ',' + it.row + ')">✏️</button>' +
+                    '<button class="ibtn delb" type="button" onclick="delHist(' + gi + ',' + it.row + ')">🗑</button></div>';
+          }
+          html += '<div class="hrow"><div><strong>' + esc(it.item) + '</strong><small>Code: ' + esc(it.barcode) + ' · <b>' + esc(fmtQty(it.qty, it.unit)) + '</b>' +
+                  (it.modified ? ' · ✏️ ' + esc(it.modified) : '') + '</small></div>' + right + '</div>';
+        });
+        html += '</div></div>';
+      });
+      $("h-list").innerHTML = html || '<div class="empty">Is period me koi outward nahi.</div>';
+      $("h-sum").innerText = nT + " transfers · " + nPend + " pending";
+    }
+    function toggleCard(gi){
+      var g = historyData[gi]; openCards[g.transferNo] = !openCards[g.transferNo];
+      $("tc-" + gi).classList.toggle("open");
+    }
+    function findHist(gi, row){
+      var g = historyData[gi]; if (!g) return null;
+      for (var i = 0; i < g.items.length; i++) if (g.items[i].row === row) return { g:g, it:g.items[i] };
+      return null;
+    }
+    function editHist(gi, row){
+      var f = findHist(gi, row); if (!f) return;
+      var it = f.it;
+      var v = prompt(it.item + "\nAbhi: " + fmtQty(it.qty, it.unit) + "\n\nNayi " + (isPcs(it.unit) ? "quantity (Pcs)" : "weight (" + unitOf(it.unit) + ")") + " daalo:", it.qty);
+      if (v === null) return;
+      var q = parseFloat(v);
+      if (isNaN(q) || q <= 0){ alert("Valid quantity daalo."); return; }
+      if (isPcs(it.unit) && q % 1 !== 0){ alert("Pcs item hai — poori sankhya daalo."); return; }
+      if (q === Number(it.qty)) return;
+      setStatus("Updating " + it.item + "...", "");
+      jsonp({ action:"editRow", row:row, transferNo:f.g.transferNo, item:it.item, oldQty:it.qty, newQty:q, user:$("scanned-by").value.trim() }, 60000)
+        .then(function(r){
+          if (r && r.success){ setStatus("✅ Updated: " + it.item + " → " + fmtQty(q, it.unit), "success"); }
+          else { alert(r && r.error || "Update nahi hua"); setStatus("⚠️ " + (r && r.error || "Update failed"), "error"); }
+          loadHistory();
+        }).catch(function(e){ alert("Network error: " + e.message); });
+    }
+    function delHist(gi, row){
+      var f = findHist(gi, row); if (!f) return;
+      var it = f.it;
+      if (!confirm("Delete karna hai?\n\n" + it.item + " — " + fmtQty(it.qty, it.unit) + "\nTransfer: " + f.g.transferNo)) return;
+      setStatus("Deleting " + it.item + "...", "");
+      jsonp({ action:"deleteRow", row:row, transferNo:f.g.transferNo, item:it.item, oldQty:it.qty, user:$("scanned-by").value.trim() }, 60000)
+        .then(function(r){
+          if (r && r.success){ setStatus("🗑 Deleted: " + it.item, "success"); }
+          else { alert(r && r.error || "Delete nahi hua"); setStatus("⚠️ " + (r && r.error || "Delete failed"), "error"); }
+          loadHistory();
+        }).catch(function(e){ alert("Network error: " + e.message); });
+    }
+
     function setStatus(msg, cls){ $("status").innerText = msg; $("status").className = "status " + (cls||""); }
     function persist(){ try{ localStorage.setItem(STORAGE_KEY, JSON.stringify(batch)); }catch(e){} }
     function saveName(){ try{ localStorage.setItem(NAME_KEY, $("scanned-by").value.trim()); }catch(e){} }
@@ -546,7 +676,7 @@
         if (Array.isArray(s) && s.length){ batch = s; setStatus("Restored " + s.length + " unsaved item(s).", "success"); }
         $("scanned-by").value = localStorage.getItem(NAME_KEY) || "";
       }catch(e){}
-      render(); drawIdle(); loadProducts(false);
+      render(); drawIdle(); loadProducts(false); loadHistory();
       if (APPS_SCRIPT_URL.indexOf("script.google.com") === -1)
         setStatus("⚠️ APPS_SCRIPT_URL not set in index.html — lookup/save will not work.", "error");
     })();
