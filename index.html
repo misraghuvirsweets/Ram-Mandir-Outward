@@ -1,685 +1,759 @@
 <!DOCTYPE html>
-<html>
+<html lang="hi">
 <head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
-  <title>Raghuvir Sweets — Outward Transfer</title>
-  <link href="https://fonts.googleapis.com/css2?family=Fraunces:wght@600&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
-  <style>
-    :root{ --bg:#F3EDE2; --surface:#fff; --text:#261E16; --text-soft:#706254; --border:#DFD2BF;
-           --c:#2C4A5E; --c-soft:#DCE6EA; --err:#A63C19; --ok:#3D5E26; --radius:16px; }
-    *{ box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
-    html,body{ margin:0; background:var(--bg); color:var(--text); font-family:'Inter',sans-serif; }
-    .wrap{ max-width:1050px; margin:0 auto; padding:20px 16px 40px; }
-    header{ text-align:center; margin-bottom:14px; }
-    header h1{ font-family:'Fraunces',serif; font-size:26px; margin:0; }
-    header p{ margin:3px 0 0; font-size:13px; color:var(--text-soft); font-weight:500; }
-
-    .route{ display:flex; align-items:center; justify-content:center; gap:12px; background:var(--surface);
-            border:1px solid var(--border); border-radius:var(--radius); padding:14px; margin-bottom:14px; }
-    .route .br{ flex:1; text-align:center; padding:10px; border-radius:10px; font-weight:700; font-size:14px; }
-    .route .from{ background:var(--c-soft); color:var(--c); }
-    .route .to{ background:var(--c); color:#fff; }
-    .route .arrow{ font-size:22px; color:var(--c); font-weight:700; }
-    .route small{ display:block; font-size:10px; font-weight:600; opacity:.75; text-transform:uppercase; letter-spacing:.05em; }
-
-    .name-row{ display:flex; gap:8px; margin-bottom:14px; }
-    .name-row input{ flex:1; padding:11px 14px; border:1px solid var(--border); border-radius:10px; font-size:14px; font-family:inherit; }
-
-    .grid{ display:grid; grid-template-columns:1fr 1.15fr; gap:18px; }
-    @media (max-width:768px){ .grid{ grid-template-columns:1fr; } }
-    .panel{ background:var(--surface); border:1px solid var(--border); border-radius:var(--radius); overflow:hidden; box-shadow:0 6px 20px rgba(0,0,0,.04); display:flex; flex-direction:column; }
-    .panel-head{ display:flex; justify-content:space-between; align-items:center; padding:14px 18px; font-family:'Fraunces',serif; font-size:18px; border-bottom:1px solid var(--border); background:var(--c-soft); color:var(--c); }
-    .panel-body{ padding:18px; display:flex; flex-direction:column; gap:14px; flex:1; }
-
-    .idle-bar{ background:#EFE9DE; border-radius:8px; height:8px; overflow:hidden; }
-    .idle-fill{ background:var(--c); height:100%; width:100%; transition:width 1s linear; }
-    .lock-badge{ display:none; justify-content:center; gap:8px; background:var(--c); color:#fff; padding:14px; border-radius:12px; font-weight:700; }
-    .lock-badge.active{ display:flex; }
-
-    .scan-box{ padding:26px 16px; text-align:center; border:2px dashed var(--c); border-radius:12px; cursor:pointer;
-               display:flex; flex-direction:column; gap:4px; background:var(--c-soft); color:var(--c); }
-    .scan-box strong{ font-size:16px; } .scan-box span{ font-size:12px; opacity:.85; }
-    .scan-box:active{ transform:scale(.97); }
-
-    .last-card{ background:#FAF7F2; border:1px solid var(--border); border-left:5px solid var(--c); border-radius:12px; padding:14px; }
-    .last-card label{ font-size:11px; font-weight:700; text-transform:uppercase; color:var(--text-soft); }
-    .last-card h3{ font-family:'Fraunces',serif; font-size:20px; margin:4px 0; }
-    .meta{ font-size:13px; font-weight:600; color:var(--c); display:flex; justify-content:space-between; }
-
-    .totals{ display:flex; gap:10px; }
-    .totals div{ flex:1; background:#FAF7F2; border:1px solid var(--border); border-radius:10px; padding:10px; text-align:center; }
-    .totals b{ display:block; font-size:20px; color:var(--c); }
-    .totals span{ font-size:11px; color:var(--text-soft); font-weight:700; text-transform:uppercase; }
-
-    .hist{ border:1px solid var(--border); border-radius:12px; background:#FAF7F2; min-height:260px; max-height:400px; overflow-y:auto; padding:4px 14px; flex:1; }
-    .row{ display:flex; justify-content:space-between; align-items:center; font-size:13.5px; padding:12px 0; border-bottom:1px dashed var(--border); }
-    .row:last-child{ border-bottom:none; }
-    .row .l{ display:flex; flex-direction:column; gap:2px; }
-    .row .r{ display:flex; align-items:center; gap:10px; }
-    .qty{ font-weight:700; color:var(--c); background:var(--c-soft); padding:4px 8px; border-radius:6px; }
-    .del{ background:#F2E8DB; border:none; color:#9E2F11; font-weight:700; width:26px; height:26px; border-radius:50%; cursor:pointer; }
-    .empty{ text-align:center; color:#888; padding:20px; font-size:13px; }
-
-    .btn{ width:100%; padding:15px; border:none; border-radius:10px; font-size:15px; font-weight:700; font-family:inherit; color:#fff; cursor:pointer; background:var(--c); }
-    .btn:disabled{ opacity:.6; }
-    .status{ min-height:18px; font-size:13px; font-weight:600; text-align:center; }
-    .status.success{ color:var(--ok); } .status.error{ color:var(--err); }
-
-    .manual{ background:#FAF7F2; border:1px solid var(--border); border-radius:12px; padding:14px; display:flex; flex-direction:column; gap:10px; }
-    .manual label{ font-size:11px; font-weight:700; text-transform:uppercase; color:var(--text-soft); }
-    .manual input{ width:100%; padding:11px 12px; border:1px solid var(--border); border-radius:10px; font-size:15px; font-family:inherit; background:#fff; }
-    .msel{ position:relative; }
-    .mlist{ display:none; position:absolute; left:0; right:0; top:100%; z-index:50; background:#fff; border:1px solid var(--border); border-radius:10px; max-height:260px; overflow-y:auto; box-shadow:0 10px 25px rgba(0,0,0,.12); margin-top:4px; }
-    .mlist.open{ display:block; }
-    .mopt{ padding:10px 12px; border-bottom:1px solid #F0EAE0; cursor:pointer; font-size:14px; }
-    .mopt:active, .mopt.hl{ background:var(--c-soft); }
-    .mopt small{ display:block; color:var(--text-soft); font-size:11px; }
-    .mrow{ display:flex; gap:8px; }
-    .mrow input{ flex:1; }
-    .mrow .btn{ width:auto; padding:11px 18px; font-size:14px; }
-    .link-btn{ background:none; border:none; color:var(--c); font-weight:700; font-size:13px; cursor:pointer; text-decoration:underline; padding:4px; }
-
-    .hist-wrap{ margin-top:18px; }
-    .hist-tools{ display:flex; gap:8px; align-items:center; flex-wrap:wrap; }
-    .hist-tools select, .hist-tools input{ padding:9px 10px; border:1px solid var(--border); border-radius:10px; font-family:inherit; font-size:14px; background:#fff; }
-    .hist-tools input{ flex:1; min-width:140px; }
-    .hist-tools .btn{ width:auto; padding:9px 16px; font-size:14px; }
-    .tr-card{ border:1px solid var(--border); border-radius:12px; margin-top:12px; overflow:hidden; background:#fff; }
-    .tr-head{ display:flex; justify-content:space-between; align-items:center; gap:8px; padding:12px 14px; background:#FAF7F2; cursor:pointer; }
-    .tr-head b{ font-size:14px; } .tr-head small{ display:block; color:var(--text-soft); font-size:11px; margin-top:2px; }
-    .badge{ font-size:11px; font-weight:700; padding:4px 8px; border-radius:20px; white-space:nowrap; }
-    .badge.ok{ background:#DFE8D5; color:var(--ok); } .badge.pend{ background:#F5E6C8; color:#8A5A00; }
-    .tr-body{ display:none; padding:0 14px; } .tr-card.open .tr-body{ display:block; }
-    .hrow{ display:flex; justify-content:space-between; align-items:center; gap:8px; padding:10px 0; border-bottom:1px dashed var(--border); font-size:13.5px; }
-    .hrow:last-child{ border-bottom:none; }
-    .hrow small{ display:block; color:var(--text-soft); font-size:11px; }
-    .hact{ display:flex; gap:6px; align-items:center; }
-    .ibtn{ border:none; border-radius:8px; padding:6px 10px; font-weight:700; cursor:pointer; font-size:13px; font-family:inherit; }
-    .ibtn.edit{ background:var(--c-soft); color:var(--c); } .ibtn.delb{ background:#F5DFD6; color:var(--err); }
-    .lock{ font-size:11px; font-weight:700; color:var(--ok); text-align:right; }
-    #scanner-modal{ position:fixed; inset:0; background:var(--bg); z-index:9999; display:none; flex-direction:column; }
-    #scanner-modal.active{ display:flex; }
-    .cam{ height:50vh; position:relative; background:#000; overflow:hidden; }
-    #scanner-viewport{ position:absolute; inset:0; }
-    #scanner-viewport video, #scanner-viewport canvas{ position:absolute; inset:0; width:100%!important; height:100%!important; object-fit:cover; }
-    .cam-top{ position:absolute; top:0; left:0; right:0; z-index:3; display:flex; justify-content:space-between; align-items:center; padding:12px 16px; background:linear-gradient(to bottom,rgba(0,0,0,.7),transparent); color:#fff; font-weight:600; font-size:14px; }
-    .cam-top button{ background:rgba(255,255,255,.25); color:#fff; border:none; border-radius:8px; padding:8px 14px; font-weight:600; }
-    .guide{ position:absolute; top:50%; left:50%; transform:translate(-50%,-50%); width:80%; max-width:300px; height:120px; border:3px solid #6FA3C4; border-radius:12px; box-shadow:0 0 0 2000px rgba(0,0,0,.55); z-index:2; pointer-events:none; }
-    .cam-bottom{ height:50vh; padding:16px; display:flex; flex-direction:column; gap:12px; background:#fff; border-top:3px solid var(--c); overflow-y:auto; }
-    #split-mini{ border:1px solid var(--border); border-radius:10px; background:#FAF7F2; padding:8px; font-size:13px; overflow-y:auto; flex:1; }
-
-    .pop-bg{ position:fixed; inset:0; background:rgba(20,16,12,.45); backdrop-filter:blur(8px); z-index:10000; display:flex; align-items:center; justify-content:center; padding:16px; opacity:0; pointer-events:none; transition:opacity .2s; }
-    .pop-bg.open{ opacity:1; pointer-events:auto; }
-    .pop{ background:#fff; width:100%; max-width:360px; border-radius:20px; padding:22px; }
-    .pop h3{ font-family:'Fraunces',serif; font-size:22px; margin:0 0 4px; text-align:center; }
-    .pop .cat{ font-size:12px; text-transform:uppercase; color:var(--text-soft); text-align:center; font-weight:700; margin-bottom:18px; }
-    .pop .inbox{ background:#FCFAF6; border:1px solid var(--border); border-radius:12px; padding:12px; margin-bottom:16px; }
-    .pop .inbox label{ display:block; font-size:11px; text-transform:uppercase; font-weight:700; color:var(--text-soft); text-align:center; }
-    .pop input{ width:100%; font-size:26px; font-weight:700; border:none; background:transparent; text-align:center; outline:none; font-family:inherit; }
-    .pop .cancel{ background:#EFE9DE; color:var(--text); margin-top:10px; }
-  </style>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#A63C19">
+<meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
+<meta http-equiv="Pragma" content="no-cache">
+<meta http-equiv="Expires" content="0">
+<title>Raghuvir Sweets — Vishrambagh</title>
+<style>
+  :root{ --bg:#F3EDE2; --text:#261E16; --soft:#706254; --border:#DFD2BF;
+    --green:#3D5E26; --green-s:#DFE8D5; --terra:#A63C19; --terra-s:#F5DFD6; --gold:#96731E; --gold-s:#F3E7C9;
+    --brown:#7A4A21; --brown-s:#EDE0D0; --navy:#2C4A5E; --navy-s:#DCE6EA; --acc:var(--terra); --acc-s:var(--terra-s); }
+  *{ box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
+  html,body{ margin:0; background:var(--bg); color:var(--text); font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif; }
+  .top{ position:sticky; top:0; z-index:50; background:var(--acc); color:#fff; box-shadow:0 2px 8px rgba(0,0,0,.12); }
+  .top .bar{ max-width:1100px; margin:0 auto; padding:10px 14px 0; display:flex; justify-content:space-between; align-items:baseline; gap:8px; }
+  .top h1{ font-size:17px; margin:0; font-weight:700; }
+  .top small{ font-size:11.5px; opacity:.85; }
+  .tabs{ max-width:1100px; margin:0 auto; display:flex; overflow-x:auto; padding:0 6px; }
+  .tab{ flex:1 0 auto; background:none; border:0; color:rgba(255,255,255,.75); padding:11px 14px; font-size:14.5px; font-weight:700; cursor:pointer; border-bottom:3px solid transparent; white-space:nowrap; }
+  .tab.on{ color:#fff; border-color:#fff; }
+  .wrap{ max-width:1100px; margin:0 auto; padding:14px 12px 80px; }
+  .grid{ display:grid; gap:14px; grid-template-columns:1fr; }
+  @media (min-width:900px){ .grid.two{ grid-template-columns:1.1fr .9fr; align-items:start; } }
+  .box{ background:#fff; border:1px solid var(--border); border-radius:14px; padding:14px; display:flex; flex-direction:column; gap:12px; }
+  .scanbox{ border:2px dashed var(--acc); background:var(--acc-s); border-radius:12px; padding:12px; }
+  .scanbox b{ color:var(--acc); font-size:14px; }
+  input, select{ width:100%; padding:12px; border:1px solid var(--border); border-radius:10px; font-size:16px; font-family:inherit; background:#fff; color:var(--text); outline:none; }
+  input:focus, select:focus{ border-color:var(--acc); box-shadow:0 0 0 3px var(--acc-s); }
+  .bt{ font-size:11.5px; color:var(--green); font-weight:600; margin-left:6px; }
+  #scan{ font-size:19px; font-weight:700; border:2px solid var(--acc); }
+  .row{ display:flex; gap:8px; align-items:center; }
+  .row > *{ flex:1; min-width:0; }
+  .lbl{ font-size:11px; text-transform:uppercase; letter-spacing:.05em; font-weight:700; color:var(--soft); margin-bottom:5px; display:block; }
+  .btn{ border:0; border-radius:10px; padding:14px 16px; font-size:15.5px; font-weight:700; font-family:inherit; cursor:pointer; background:var(--text); color:#fff; }
+  .btn.acc{ background:var(--acc); } .btn.green{ background:var(--green); } .btn.light{ background:#EFE9DE; color:var(--text); }
+  .btn.sm{ padding:11px 14px; font-size:14px; flex:0 0 auto; }
+  .btn:disabled{ opacity:.5; }
+  .seg{ display:flex; background:#EFE9DE; border-radius:12px; padding:4px; }
+  .seg button{ flex:1; border:0; background:none; padding:11px; border-radius:9px; font-size:15px; font-weight:700; color:var(--soft); cursor:pointer; }
+  .seg button.on{ background:#fff; color:var(--acc); box-shadow:0 1px 4px rgba(0,0,0,.1); }
+  .deststep{ border:2px solid var(--acc); }
+  .rfil{ display:grid; gap:10px; grid-template-columns:1fr 1fr; }
+  @media (min-width:800px){ .rfil{ grid-template-columns:1fr 1fr 1.2fr 1.2fr auto; } }
+  .kpis{ display:grid; gap:8px; grid-template-columns:repeat(3,1fr); margin-bottom:12px; }
+  @media (min-width:800px){ .kpis{ grid-template-columns:repeat(7,1fr); } }
+  .kpi{ background:#fff; border:1px solid var(--border); border-radius:12px; padding:10px; text-align:center; }
+  .kpi span{ display:block; font-size:11px; text-transform:uppercase; color:var(--soft); font-weight:700; } .kpi b{ font-size:17px; color:var(--navy); }
+  .rpt{ background:#fff; border:1px solid var(--border); border-radius:14px; padding:10px; }
+  .rhd{ display:none; text-align:center; font-weight:700; font-size:15px; margin-bottom:6px; }
+  .tw{ overflow-x:auto; } .rt{ min-width:880px; } .rt th{ position:sticky; top:0; background:var(--navy); color:#fff; } .rt tfoot th{ background:#EFE9DE; color:var(--text); }
+  .rt td small{ color:var(--soft); } .rt tr.neg td{ background:#F8D3C9; }
+  .tag.src{ background:#FCE4D6; color:#A63C19; } .tag.src.bk{ background:#EDE0D0; color:#7A4A21; } .tag.src.rm{ background:#DCE6EA; color:#2C4A5E; } .card.cbk{ border-left:4px solid #7A4A21; }
+  .opts{ display:flex; gap:8px; flex-wrap:wrap; }
+  .opt{ flex:1 1 120px; padding:13px 10px; border:2px solid var(--acc); background:#fff; color:var(--acc); border-radius:10px; font-size:15px; font-weight:700; cursor:pointer; font-family:inherit; }
+  .opt.on{ background:var(--acc); color:#fff; }
+  .seg button{ font-size:14px; }
+  .cart{ border:1px solid var(--border); border-radius:12px; background:#FAF7F2; padding:2px 12px; max-height:52vh; overflow-y:auto; }
+  .ci{ display:flex; align-items:center; gap:8px; padding:9px 0; border-bottom:1px dashed var(--border); }
+  .ci:last-child{ border-bottom:0; }
+  .ci .nm{ flex:1; min-width:0; } .ci .nm b{ font-size:14px; display:block; overflow:hidden; text-overflow:ellipsis; } .ci .nm span{ font-size:11px; color:var(--soft); }
+  .ci input{ width:80px; flex:0 0 80px; text-align:right; padding:8px; font-size:15px; }
+  .x{ background:#F2E8DB; border:0; color:#9E2F11; border-radius:50%; width:30px; height:30px; font-weight:700; cursor:pointer; flex:0 0 30px; }
+  .empty{ text-align:center; color:#888; padding:16px; font-size:13.5px; }
+  .card{ border:1px solid var(--border); border-radius:12px; padding:12px; background:#fff; }
+  .card h3{ margin:0 0 4px; font-size:16px; } .card .meta{ font-size:12px; color:var(--soft); margin-bottom:8px; }
+  .cards{ display:grid; gap:12px; grid-template-columns:repeat(auto-fill,minmax(320px,1fr)); }
+  table{ width:100%; border-collapse:collapse; font-size:14px; }
+  th, td{ padding:7px 4px; border-bottom:1px solid var(--border); text-align:left; }
+  th{ background:#F5EEE3; font-size:12px; } td.n, th.n{ text-align:right; }
+  .tag{ display:inline-block; padding:2px 8px; border-radius:10px; font-size:11.5px; font-weight:700; background:var(--gold-s); color:var(--gold); }
+  .msg{ font-size:14px; font-weight:600; text-align:center; min-height:18px; }
+  .msg.ok{ color:var(--green); } .msg.err{ color:var(--terra); }
+  .note{ font-size:12.5px; color:var(--soft); line-height:1.45; }
+  .bd{ position:fixed; inset:0; background:rgba(20,16,12,.45); z-index:1200; display:none; align-items:center; justify-content:center; padding:14px; }
+  .bd.open{ display:flex; }
+  .pop{ background:#fff; border-radius:18px; padding:20px; width:100%; max-width:380px; }
+  .pop h3{ margin:0; text-align:center; font-size:19px; }
+  .pop .sub{ text-align:center; font-size:12px; color:var(--soft); text-transform:uppercase; font-weight:700; margin:4px 0 14px; }
+  #popQty{ font-size:30px; font-weight:700; text-align:center; }
+  #camBox{ position:fixed; inset:0; background:#000; z-index:1100; display:none; }
+  #camBox.open{ display:block; }
+  #cam{ width:100%; max-width:640px; margin:64px auto 0; position:relative; }
+  #cam video{ width:100%; display:block; border-radius:8px; }
+  #camInfo{ position:absolute; left:0; right:0; bottom:20px; text-align:center; color:#fff; font-size:15px; font-weight:700; }
+  .srch{ position:relative; }
+  .sugg{ display:none; position:absolute; left:0; right:0; top:100%; margin-top:4px; background:#fff; border:1px solid var(--border); border-radius:12px; box-shadow:0 10px 28px rgba(0,0,0,.18); max-height:50vh; overflow-y:auto; z-index:60; }
+  .sg{ padding:11px 12px; border-bottom:1px solid #F0E8DC; cursor:pointer; }
+  .sg:last-child{ border-bottom:0; } .sg:active, .sg:hover{ background:var(--acc-s); }
+  .sg b{ display:block; font-size:15px; } .sg span{ font-size:12px; color:var(--soft); }
+  #camClose{ position:absolute; top:12px; right:12px; z-index:2; }
+  #challanBd .pop{ max-width:620px; max-height:92vh; overflow-y:auto; }
+  .chn{ font-size:13px; } .chn .hd{ text-align:center; border-bottom:2px solid #000; padding-bottom:6px; margin-bottom:8px; } .chn .hd b{ font-size:19px; display:block; }
+  .sign{ display:flex; justify-content:space-between; margin-top:44px; font-size:12px; }
+  /* ---- Admin: vertical tabs ---- */
+  @media (min-width:800px){
+    body.admin .tabs{ position:fixed; left:0; top:44px; bottom:0; width:200px; flex-direction:column; background:var(--navy); padding:10px 0; overflow-y:auto; margin:0; max-width:none; }
+    body.admin .tab{ flex:0 0 auto; text-align:left; border-bottom:0; border-left:4px solid transparent; padding:14px 16px; }
+    body.admin .tab.on{ border-left-color:#fff; background:rgba(255,255,255,.12); }
+    body.admin .wrap{ margin-left:200px; max-width:none; padding:16px 20px 80px; }
+    body.admin .top .bar{ max-width:none; padding-bottom:10px; }
+  }
+  .afil{ display:grid; gap:10px; grid-template-columns:1fr 1fr; }
+  @media (min-width:800px){ .afil{ grid-template-columns:repeat(6,1fr); } }
+  .rt td.rq{ color:var(--terra); font-weight:700; }
+  .toast{ position:fixed; left:50%; bottom:90px; transform:translateX(-50%); background:#261E16; color:#fff; padding:10px 16px; border-radius:20px; font-size:14px; z-index:1300; display:none; max-width:92vw; text-align:center; }
+  @page{ size:A5 portrait; margin:8mm; }
+  @page rpt{ size:A4 landscape; margin:8mm; }
+  body.landscape-print{}
+  @media print{
+    html,body{ background:#fff; }
+    body *{ visibility:hidden; } #printArea, #printArea *{ visibility:visible; }
+    #printArea{ position:absolute; left:0; top:0; width:100%; }
+    .noprint{ display:none!important; }
+    .chn{ font-size:10.5px; } .chn .hd b{ font-size:15px; } .chn th, .chn td{ padding:3px 3px; }
+    .sign{ margin-top:30px; }
+    body:not(.printing-report) .wrap, body:not(.printing-report) .top, .toast, #qtyBd, #camBox{ display:none !important; }
+    body:not(.printing-report) #challanBd{ position:static; display:block; background:none; padding:0; backdrop-filter:none; }
+    body:not(.printing-report) #challanBd .pop{ max-height:none; overflow:visible; box-shadow:none; padding:0; max-width:none; border-radius:0; }
+    body:not(.printing-report) #printArea{ position:static; }
+    body.printing-report *{ visibility:hidden; }
+    body.printing-report .rpt, body.printing-report .rpt *{ visibility:visible; }
+    body.printing-report .rpt{ page:rpt; position:absolute; left:0; top:0; width:100%; border:0; }
+    body.printing-report .rhd{ display:block; } body.printing-report .tw{ overflow:visible; } body.printing-report .rt{ min-width:0; font-size:10px; }
+    body.printing-report .rt th{ background:#ddd !important; color:#000; -webkit-print-color-adjust:exact; }
+  }
+</style>
 </head>
 <body>
-  <div class="wrap">
-    <header>
-      <h1>Raghuvir Sweets</h1>
-      <p>Outward Transfer Dashboard</p>
-    </header>
+<div class="top"><div class="bar"><h1 id="ttl">Raghuvir Sweets</h1><small id="sub"></small></div><div class="tabs" id="tabs"></div></div>
+<div class="wrap" id="view"></div>
 
-    <div class="route">
-      <div class="br from"><small>From</small>Ram Mandir</div>
-      <div class="arrow">➜</div>
-      <div class="br to"><small>To</small>Vishrambagh</div>
-    </div>
+<div id="qtyBd" class="bd"><div class="pop">
+  <h3 id="popName"></h3><div class="sub" id="popSub"></div>
+  <span class="lbl" style="text-align:center">Quantity</span>
+  <input id="popQty" type="number" step="any" inputmode="decimal">
+  <div class="row" style="margin-top:14px"><button class="btn light" onclick="closeQty()">Cancel</button><button class="btn acc" onclick="confirmQty()">➕ Add</button></div>
+</div></div>
 
-    <div class="name-row">
-      <input id="scanned-by" type="text" placeholder="Scanned by (staff name) — optional" onchange="saveName()">
-    </div>
+<div id="camBox"><button id="camClose" class="btn light sm" onclick="stopCam()">✓ Done</button><div id="cam"></div><div id="camInfo"></div></div>
 
-    <div class="grid">
-      <div class="panel">
-        <div class="panel-head"><span>📦 Outward Scanner</span><span id="idle-label" style="font-size:12px;font-family:Inter">Inactivity: 3m 00s</span></div>
-        <div class="panel-body">
-          <div class="idle-bar"><div id="idle-fill" class="idle-fill"></div></div>
-          <div id="lock-badge" class="lock-badge"><span>⏱ Scan Lockout:</span><span id="lock-count">3</span>s</div>
-          <div class="scan-box" onclick="openCamera()">
-            <strong>⚡ BLUETOOTH / CAMERA SCANNER</strong>
-            <span>Scan barcode directly or tap for camera</span>
-          </div>
-          <div class="last-card">
-            <label>Scanned Item Preview</label>
-            <h3 id="pv-name">---</h3>
-            <div class="meta"><span id="pv-code">Code: ---</span><span id="pv-qty">Weight: --- kg</span></div>
-          </div>
-          <div class="totals">
-            <div><b id="t-items">0</b><span>Items</span></div>
-            <div><b id="t-kg">0</b><span>Total kg</span></div>
-            <div><b id="t-pcs">0</b><span>Total Pcs</span></div>
-          </div>
+<div id="challanBd" class="bd"><div class="pop"><div id="printArea"></div>
+  <div class="row noprint" style="margin-top:14px"><button class="btn acc" onclick="window.print()">🖨 Print Challan (A5)</button><button class="btn light" onclick="closeChallan()">Close</button></div>
+</div></div>
+<div class="toast" id="toast"></div>
 
-          <div class="manual" id="manual-card">
-            <label>✍️ Manual Entry (scan na ho to)</label>
-            <div class="msel">
-              <input id="m-search" type="text" autocomplete="off" placeholder="Item name ya code search karo..."
-                     oninput="mFilter()" onfocus="mFilter()" onkeydown="mKey(event)">
-              <div id="m-list" class="mlist"></div>
-            </div>
-            <div class="mrow">
-              <input id="m-qty" type="number" step="any" min="0" placeholder="Qty" onkeydown="if(event.key==='Enter')mAdd()">
-              <button class="btn" type="button" onclick="mAdd()">➕ Add</button>
-            </div>
-            <div style="display:flex;justify-content:space-between;align-items:center">
-              <span id="m-info" style="font-size:12px;color:var(--text-soft)">Loading item list...</span>
-              <button class="link-btn" type="button" onclick="loadProducts(true)">🔄 Refresh list</button>
-            </div>
-          </div>
-        </div>
-      </div>
+<script>
+/* ============ ⚠ YAHAN APNA APPS SCRIPT /exec URL DAALO ============ */
+var API_URL = 'https://script.google.com/macros/s/AKfycbyn3XsjDA3InHprNMWUkyfokx9yU54LTT2ZRql_s-1Pp5B7KsD0DU1N7ViozL0nOKD2/exec';
+/* ================================================================== */
 
-      <div class="panel">
-        <div class="panel-head"><span>📋 Outward Batch</span><span id="count-tag" style="font-size:13px">0 Items</span></div>
-        <div class="panel-body">
-          <div id="hist" class="hist"></div>
-          <button id="save-btn" class="btn" type="button" onclick="saveBatch()">🚀 Save Outward Transfer</button>
-          <div id="status" class="status"></div>
-        </div>
-      </div>
-    </div>
+var _n = 0;
+function api(action) {
+  var args = Array.prototype.slice.call(arguments, 1);
+  return new Promise(function (res, rej) {
+    var cb = '__cb' + (++_n) + '_' + Date.now(), s = document.createElement('script');
+    var t = setTimeout(function () { done(); rej(new Error('No response from server, please try again')); }, 90000);
+    function done() { clearTimeout(t); delete window[cb]; s.remove(); }
+    window[cb] = function (r) {
+      done();
+      if (r.ok) return res(r.result);
+      var m = String(r.error || '');
+      if (/^Unknown action/.test(m)) m = 'The server is running an old version of the code. In Apps Script: Deploy → Manage deployments → ✏ → Version: New version → Deploy. Then refresh this page.';
+      rej(new Error(m));
+    };
+    s.onerror = function () { done(); rej(new Error('Network error / API_URL galat')); };
+    s.src = API_URL + '?action=' + encodeURIComponent(action) + '&args=' + encodeURIComponent(JSON.stringify(args)) + '&callback=' + cb;
+    document.body.appendChild(s);
+  });
+}
 
-    <div class="panel hist-wrap">
-      <div class="panel-head"><span>🕘 Outward History</span><span id="h-sum" style="font-size:13px"></span></div>
-      <div class="panel-body">
-        <div class="hist-tools">
-          <select id="h-days" onchange="loadHistory()">
-            <option value="1">Aaj</option>
-            <option value="3">3 din</option>
-            <option value="7" selected>7 din</option>
-            <option value="30">30 din</option>
-          </select>
-          <input id="h-search" type="text" placeholder="Item / Transfer No search..." oninput="renderHistory()">
-          <button class="btn" type="button" onclick="loadHistory()">🔄 Refresh</button>
-        </div>
-        <div style="font-size:12px;color:var(--text-soft)">✏️ Modify / 🗑 Delete sirf tab tak, jab tak Vishrambagh ne Receive nahi kiya. Receive hone ke baad entry lock ho jaati hai.</div>
-        <div id="h-list"><div class="empty">Loading history...</div></div>
-      </div>
-    </div>
-  </div>
+/* ============ PAGES ============ */
+var PAGE = (new URLSearchParams(location.search).get('page') || 'counter').toLowerCase();
+var PAGES = {
+  counter: { title: 'Vishrambagh Counter', color: '--terra', tabs: [['receive', '📥 Receive'], ['inward', '📦 Inward'], ['wr', '📤 Outward / Return']] },
+  mithai:  { title: 'Mithai & Namkeen Factory', color: '--terra', tabs: [['retrecv', '↩ Receive from Vishrambagh']] },
+  report:  { title: 'Vishrambagh Stock Report', color: '--navy', tabs: [['report', '📊 Stock Report']] },
+  admin:   { title: 'Vishrambagh Admin Dashboard', color: '--navy', tabs: [['report', '📊 Stock Report'], ['reorder', '🧾 Reorder'], ['summary', '📅 Stock Summary'], ['value', '💰 Value Report']] }
+};
+if (!PAGES[PAGE]) PAGE = 'counter';
 
-  <div id="scanner-modal">
-    <div class="cam">
-      <div id="scanner-viewport"></div>
-      <div class="cam-top"><span>📷 Live Camera</span><button type="button" onclick="closeCamera()">✕ Done / Close</button></div>
-      <div class="guide"></div>
-    </div>
-    <div class="cam-bottom">
-      <div class="last-card">
-        <label>Detected Item</label>
-        <h3 id="sp-name">Ready to Scan...</h3>
-        <div class="meta"><span id="sp-code">Barcode: ---</span><span id="sp-qty">Weight: --- kg</span></div>
-      </div>
-      <div id="split-mini">No items scanned yet.</div>
-    </div>
-  </div>
+var ITEMS = [], BYCODE = {}, BYNAME = {}, WLEN = 4, WDEC = 3;
+var CART = [], TAB = '', WRMODE = 'OUTWARD', DEST = '', REASON = '', SID = '', PEND = null, CAM = null;
+function $(id) { return document.getElementById(id); }
+function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
+function msg(t, ok) { var m = $('msg'); if (m) { m.innerHTML = t; m.className = 'msg ' + (ok ? 'ok' : 'err'); } }
+function toast(t) { var e = $('toast'); e.textContent = t; e.style.display = 'block'; clearTimeout(e._t); e._t = setTimeout(function () { e.style.display = 'none'; }, 1800); }
+function todayStr() { var d = new Date(); return d.getFullYear() + '-' + ('0' + (d.getMonth() + 1)).slice(-2) + '-' + ('0' + d.getDate()).slice(-2); }
+function user() { return localStorage.getItem('vb_user') || ''; }
+function newSid() { SID = Date.now().toString(36) + Math.random().toString(36).slice(2, 8); }
+function normCode(c) { var s = String(c || '').replace(/[\s\$#&£₤'"]/g, ''); if (/^\d+$/.test(s)) s = s.replace(/^0+(?=\d)/, ''); return s.toLowerCase(); }
+function beep(ok) { try { var a = new (window.AudioContext || window.webkitAudioContext)(), o = a.createOscillator(); o.frequency.value = ok ? 1300 : 280; o.connect(a.destination); o.start(); setTimeout(function () { o.stop(); a.close(); }, ok ? 100 : 450); } catch (e) {} if (navigator.vibrate) navigator.vibrate(ok ? 50 : [80, 60, 80]); }
+var KIND = { M: 'Mithai/Namkeen', B: 'Bakery', O: 'Other material' };
 
-  <div id="pop-bg" class="pop-bg">
-    <div class="pop">
-      <h3 id="pop-name">Product</h3>
-      <div id="pop-cat" class="cat">Category</div>
-      <div class="inbox">
-        <label id="pop-label">Enter Weight (kg)</label>
-        <input id="pop-qty" type="number" step="any" value="1" onkeydown="if(event.key==='Enter')popDone()">
-      </div>
-      <button class="btn" type="button" onclick="popDone()">✔️ ADD ITEM</button>
-      <button id="pop-manual" class="btn cancel" type="button" style="display:none" onclick="popToManual()">🔍 Item galat / nahi mila? List se chuno</button>
-      <button class="btn cancel" type="button" onclick="popCancel()">Cancel</button>
-    </div>
-  </div>
+/* ============ ITEMS: cached on the phone (fast load) ============ */
+function setItems(r) {
+  WLEN = r.wlen || 4; WDEC = (r.wdec === 0 || r.wdec) ? r.wdec : 3; BYCODE = {}; BYNAME = {};
+  ITEMS = r.items.map(function (a) { return { code: a[0], name: a[1], group: a[2], unit: a[3], kind: a[4] }; });
+  ITEMS.forEach(function (it) {
+    BYNAME[it.name.toLowerCase()] = it;
+    String(it.code || '').split(/[,\/]/).forEach(function (c) { var k = normCode(c); if (k && !BYCODE[k]) BYCODE[k] = it; });
+  });
+  $('sub').textContent = ITEMS.length + ' items';
+}
+var LAST_REFRESH = 0;
+function loadItems() {
+  try { var c = JSON.parse(localStorage.getItem('vb_items') || 'null'); if (c && c.items) setItems(c); } catch (e) {}
+  return refreshItems();
+}
+function refreshItems() {
+  LAST_REFRESH = Date.now();
+  return api('getItems').then(function (r) { setItems(r); try { localStorage.setItem('vb_items', JSON.stringify(r)); } catch (e) {} return true; })
+    .catch(function (e) { if (!ITEMS.length) alert('Could not load items: ' + e.message); return false; });
+}
 
-  <script src="https://cdn.jsdelivr.net/npm/@ericblade/quagga2/dist/quagga.min.js"></script>
-  <script>
-    function $(id){ return document.getElementById(id); }
+/* ============ TABS ============ */
+function renderTabs() {
+  $('tabs').innerHTML = PAGES[PAGE].tabs.map(function (t) { return '<button class="tab' + (TAB === t[0] ? ' on' : '') + '" onclick="openTab(\'' + t[0] + '\')">' + t[1] + '</button>'; }).join('');
+}
+function openTab(t) {
+  stopCam(); TAB = t; CART = []; newSid(); renderTabs();
+  ({ receive: vReceive, retrecv: vReceive, inward: vEntry, dispatch: vEntry, wr: vEntry, report: vReport, reorder: vReorder, summary: vSummary, value: vValue })[t]();
+  window.scrollTo(0, 0);
+}
 
-    // ⬇⬇ PASTE YOUR APPS SCRIPT WEB APP /exec URL HERE ⬇⬇
-    var APPS_SCRIPT_URL = "https://script.google.com/macros/s/AKfycbwMBmoUxzLtFWWzoHAiBHPRLAD8WaZX_EaLrD45TZAmcKWzFEkW7a-YDv_Fjqggk-63/exec";
-
-    var SAVE_CHUNK_SIZE = 15;
-    var STORAGE_KEY = "raghuvir_pending_outward_v1";
-    var NAME_KEY = "raghuvir_outward_staff";
-
-    var batch = [];          // newest first
-    var current = null;
-    var onCooldown = false, cdInterval = null;
-
-    /* ---------- SERVER CALLS (JSONP to Apps Script) ---------- */
-    var jsonpN = 0;
-    function jsonp(params, timeoutMs){
-      return new Promise(function(res, rej){
-        var cb = "jcb_" + (++jsonpN) + "_" + Date.now();
-        var s = document.createElement("script");
-        var t = setTimeout(function(){ done(); rej(new Error("Timeout")); }, timeoutMs || 20000);
-        function done(){ clearTimeout(t); try{ delete window[cb]; }catch(e){} if(s.parentNode) s.parentNode.removeChild(s); }
-        window[cb] = function(d){ done(); res(d); };
-        s.src = APPS_SCRIPT_URL + "?" + Object.keys(params).map(function(k){ return encodeURIComponent(k)+"="+encodeURIComponent(params[k]); }).join("&") + "&callback=" + cb;
-        s.onerror = function(){ done(); rej(new Error("Network Error")); };
-        document.body.appendChild(s);
-      });
+/* ============ ENTRY SCREENS (Inward / Outward / Return) ============ */
+function entryCfg() {
+  if (TAB === 'dispatch') return { kinds: ['M'], note: 'From <b>Mithai Factory</b> → To <b>Vishrambagh</b>. Sirf Mithai/Namkeen items.', btn: '🚚 Dispatch + Challan' };
+  if (TAB === 'inward') return { kinds: null, note: 'Scan goods bought from outside (namkeen packets, confectionery, cold drinks, snacks...). <b>Goods on a factory dispatch challan must be taken in the "Receive" tab</b> — do not add them here again.', btn: '💾 Save Inward',
+    extra: '<div><span class="lbl">Inward date (change for a past entry)</span><input id="fDate" type="date" value="' + todayStr() + '" max="' + todayStr() + '"></div>' +
+           '<div class="row"><div><span class="lbl">Supplier (optional)</span><input id="fSup"></div><div><span class="lbl">Bill No (optional)</span><input id="fBill"></div></div>' };
+  if (WRMODE === 'OUTWARD') return { kinds: null, note: 'Send goods out of the counter. Stock is reduced immediately and a challan is created. <b>Step 1: select where to send. Step 2: add items.</b>', btn: '📤 Outward + Challan',
+    destFirst: true };
+  return { kinds: null, note: 'Return goods to a party / supplier. Stock is reduced immediately and a challan is created.', btn: '↩ Return + Challan',
+    extra: '<div><span class="lbl">Party name *</span><input id="fParty" placeholder="Enter party / supplier name" autocomplete="off"></div>' +
+           '<div><span class="lbl">Reason</span>' + opts('REASON', ['Damaged', 'Expired', 'Excess stock', 'Quality issue', 'Other']) + '</div>' };
+}
+// Button-style options (no dropdown). v = 'DEST' or 'REASON'
+function opts(v, list) {
+  return '<div class="opts" id="o_' + v + '">' + list.map(function (x) {
+    return '<button type="button" class="opt' + (window[v] === x ? ' on' : '') + '" onclick="pickOpt(\'' + v + '\',\'' + x + '\')">' + (v === 'DEST' ? (x === 'Factory' ? '🏭 ' : '🏪 ') : '') + x + '</button>';
+  }).join('') + '</div>';
+}
+function pickOpt(v, x) {
+  window[v] = x;
+  document.querySelectorAll('#o_' + v + ' .opt').forEach(function (b) { b.classList.toggle('on', b.textContent.replace(/^\S+ /, '') === x || b.textContent === x); });
+  if (v === 'DEST') {
+    if ($('entryArea')) $('entryArea').style.display = '';
+    if ($('destHint')) $('destHint').style.display = 'none';
+    if ($('step2Lbl')) $('step2Lbl').textContent = 'Step 2 — Add items for ' + x;
+    $('cartLbl').textContent = 'Items → ' + x + ' (' + CART.length + ')'; msg('', true);
+    toast((x === 'Factory' ? '🏭 ' : '🏪 ') + x + ' selected — now add items');
+    if (window.innerWidth > 700) $('scan').focus();
+  }
+}
+function vEntry() {
+  var c = entryCfg();
+  var col = TAB === 'inward' ? 'gold' : TAB !== 'wr' ? 'terra' : WRMODE === 'RETURN' ? 'terra' : 'navy';
+  document.documentElement.style.setProperty('--acc', 'var(--' + col + ')');
+  document.documentElement.style.setProperty('--acc-s', 'var(--' + col + '-s)');
+  $('view').innerHTML =
+    (TAB === 'wr' ? '<div class="seg" style="margin-bottom:14px">' + [['OUTWARD', '📤 Outward'], ['RETURN', '↩ Return']].map(function (m) {
+      return '<button class="' + (WRMODE === m[0] ? 'on' : '') + '" onclick="setWR(\'' + m[0] + '\')">' + m[1] + '</button>'; }).join('') + '</div>' : '') +
+    (c.destFirst ? '<div class="box deststep" style="margin-bottom:14px"><span class="lbl">Step 1 — Send to</span>' + opts('DEST', ['Ram Mandir', 'Factory']) +
+      '<div id="destHint" class="note" style="' + (DEST ? 'display:none' : '') + '">👆 Select <b>Ram Mandir</b> or <b>Factory</b> first. Then you can scan / add items.</div></div>' : '') +
+    '<div class="grid two" id="entryArea" style="' + (c.destFirst && !DEST ? 'display:none' : '') + '"><div class="box">' +
+      (c.destFirst ? '<span class="lbl" id="step2Lbl">Step 2 — Add items for ' + esc(DEST || '') + '</span>' : '') +
+      '<div class="note">' + c.note + '</div>' +
+      '<div class="scanbox"><b>⚡ Scan barcode</b> <span id="btState" class="bt">🔵 Bluetooth scanner ready — scan anytime</span><div class="row" style="margin-top:8px"><input id="scan" placeholder="Tap here and scan" autocomplete="off" enterkeyhint="done">' +
+      '<button class="btn acc sm" onclick="startCam()">📷</button><button class="btn light sm" title="Item list update" onclick="toast(\'🔄 Updating...\');refreshItems().then(function(){toast(\'✔ \' + ITEMS.length + \' items\')})">🔄</button></div></div>' +
+      '<div class="srch"><span class="lbl">Or search by name</span><input id="search" placeholder="🔍 Type item name..." autocomplete="off" autocorrect="off" spellcheck="false"><div id="sugg" class="sugg"></div></div>' +
+    '</div><div class="box">' +
+      '<div><span class="lbl" id="cartLbl">Items</span><div id="cart" class="cart"></div></div>' + (c.extra || '') +
+      '<div><span class="lbl">Your name</span><input id="fUser" value="' + esc(user()) + '"></div>' +
+      '<button class="btn acc" id="saveBtn" onclick="saveEntry()">' + c.btn + '</button><div id="msg" class="msg"></div>' +
+    '</div></div>';
+  var sc = $('scan');
+  sc.addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); if (sc.value.trim()) onCode(sc.value); sc.value = ''; } });
+  var se = $('search');
+  se.addEventListener('input', showSugg);
+  se.addEventListener('focus', showSugg);
+  se.addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); if (SUGG[0]) pickSugg(0); } });
+  document.addEventListener('click', function (e) { if (!e.target.closest('.srch')) hideSugg(); });
+  renderCart();
+  if (window.innerWidth > 700) sc.focus();
+}
+function setWR(m) { if (m === WRMODE) return; if (CART.length && !confirm('The item list will be cleared. Switch?')) return; WRMODE = m; DEST = ''; REASON = ''; CART = []; newSid(); vEntry(); }
+/* ---- Search by name: custom dropdown (same on mobile and desktop) ---- */
+var SUGG = [];
+function showSugg() {
+  var q = $('search').value.trim().toLowerCase(), k = entryCfg().kinds, words = q.split(/\s+/).filter(String);
+  SUGG = [];
+  for (var i = 0; i < ITEMS.length && SUGG.length < 40; i++) {
+    var it = ITEMS[i]; if (k && k.indexOf(it.kind) === -1) continue;
+    var hay = (it.name + ' ' + (it.code || '') + ' ' + (it.group || '')).toLowerCase();
+    if (words.every(function (w) { return hay.indexOf(w) !== -1; })) SUGG.push(it);
+  }
+  if (q) SUGG.sort(function (a, b) { return (a.name.toLowerCase().indexOf(q) === 0 ? 0 : 1) - (b.name.toLowerCase().indexOf(q) === 0 ? 0 : 1); });
+  $('sugg').innerHTML = SUGG.length ? SUGG.map(function (it, i) {
+    return '<div class="sg" onmousedown="event.preventDefault()" onclick="pickSugg(' + i + ')"><b>' + esc(it.name) + '</b><span>' + esc(it.group || KIND[it.kind]) + (it.code ? ' · ' + esc(it.code) : '') + (it.unit ? ' · ' + esc(it.unit) : '') + '</span></div>';
+  }).join('') : '<div class="sg"><span>No item found</span></div>';
+  $('sugg').style.display = 'block';
+}
+function hideSugg() { if ($('sugg')) $('sugg').style.display = 'none'; }
+function pickSugg(i) { var it = SUGG[i]; if (!it) return; $('search').value = ''; hideSugg(); $('search').blur(); if (allowed(it)) askQty(it); }
+function allowed(it) {
+  if (TAB === 'wr' && WRMODE === 'OUTWARD') {
+    if (!DEST) { beep(false); msg('First select: 🏪 Ram Mandir or 🏭 Factory', false); toast('Select Ram Mandir / Factory first'); return false; }
+  }
+  var k = entryCfg().kinds;
+  if (!k || k.indexOf(it.kind) !== -1) return true;
+  beep(false);
+  msg(esc(it.name) + ' (' + KIND[it.kind] + ') is not allowed here' + (it.kind === 'B' && TAB === 'wr' ? ' — bakery returns go through the Bakery link' : ''), false);
+  return false;
+}
+function onCode(raw, retried) {
+  var code = String(raw || '').trim().replace(/^#+/, ''); if (!code) return;
+  var it = BYCODE[normCode(code)];
+  if (it) { if (allowed(it)) { beep(true); askQty(it); } return; }
+  // Weight barcode: 815700500 -> code 8157 + weight 00500 -> 0.500 kg
+  var rest = code.substring(WLEN);
+  if (code.length > WLEN && /^\d+$/.test(rest)) {
+    var it2 = BYCODE[normCode(code.substring(0, WLEN))], w = Math.round(parseInt(rest, 10) / Math.pow(10, WDEC) * 1000) / 1000;
+    if (it2 && w > 0) { if (allowed(it2)) { beep(true); addCart(it2, w); toast('➕ ' + it2.name + ' — ' + w.toFixed(3) + ' ' + (it2.unit || 'kg')); } return; }
+  }
+  if (!retried && Date.now() - LAST_REFRESH > 30000) { toast('🔄 New item? Updating list...'); refreshItems().then(function () { onCode(code, true); }); return; }
+  beep(false); toast('❌ Code not found: ' + code);
+  msg('Code <b>' + esc(code) + '</b> was not found in Product_Master. Add it to the item\'s "User Defined Code" in the Master sheet.', false);
+}
+function askQty(it) {
+  PEND = it; $('popName').textContent = it.name;
+  $('popSub').textContent = KIND[it.kind] + (it.unit ? ' · ' + it.unit : '') + (it.code ? ' · ' + it.code : '');
+  $('popQty').value = ''; $('popQty').placeholder = it.unit || 'Qty';
+  $('qtyBd').classList.add('open'); setTimeout(function () { $('popQty').focus(); }, 60);
+}
+function closeQty() { $('qtyBd').classList.remove('open'); PEND = null; if (CAM) return; else if ($('scan') && window.innerWidth > 700) $('scan').focus(); }
+function confirmQty() { var q = parseFloat($('popQty').value); if (isNaN(q) || q <= 0) { $('popQty').focus(); return; } addCart(PEND, q); toast('➕ ' + PEND.name + ' × ' + q); closeQty(); }
+$('popQty').addEventListener('keydown', function (e) { if (e.key === 'Enter') confirmQty(); if (e.key === 'Escape') closeQty(); });
+function addCart(it, q) {
+  var ex = CART.find(function (c) { return c.name === it.name; });
+  if (ex) ex.qty = Math.round((ex.qty + q) * 1000) / 1000; else CART.unshift({ code: it.code, name: it.name, unit: it.unit, kind: it.kind, qty: q });
+  renderCart(); msg('', true);
+}
+function renderCart() {
+  $('cartLbl').textContent = 'Items' + (TAB === 'wr' && WRMODE === 'OUTWARD' && DEST ? ' → ' + DEST : '') + ' (' + CART.length + ')';
+  if ($('camInfo')) $('camInfo').textContent = CART.length ? CART.length + ' items in list · keep scanning' : 'Hold the barcode in front of the camera';
+  $('cart').innerHTML = CART.length ? CART.map(function (c, i) {
+    return '<div class="ci"><div class="nm"><b>' + esc(c.name) + '</b><span>' + KIND[c.kind] + (c.code ? ' · ' + esc(c.code) : '') + '</span></div>' +
+      '<input type="number" step="any" inputmode="decimal" value="' + c.qty + '" onchange="CART[' + i + '].qty=parseFloat(this.value)||0">' +
+      '<span style="font-size:11px;width:26px">' + esc(c.unit) + '</span><button class="x" onclick="CART.splice(' + i + ',1);renderCart()">✕</button></div>';
+  }).join('') : '<div class="empty">No items yet. Scan or search by name.</div>';
+}
+async function saveEntry() {
+  var items = CART.filter(function (c) { return c.qty > 0; }).map(function (c) { return { code: c.code, name: c.name, qty: c.qty }; });
+  if (!items.length) return msg('Add at least one item first', false);
+  var u = $('fUser').value.trim(); if (!u) { $('fUser').focus(); return msg('Please enter your name', false); }
+  localStorage.setItem('vb_user', u);
+  if (!confirm('Save ' + items.length + ' items?' + (TAB === 'inward' && $('fDate') && $('fDate').value !== todayStr() ? '\n\nDate: ' + $('fDate').value + ' (past date)' : ''))) return;
+  var b = $('saveBtn'), label = b.textContent; b.disabled = true; b.textContent = 'Saving...';
+  var v = function (id) { return $(id) ? $(id).value.trim() : ''; };
+  try {
+    var r;
+    if (TAB === 'dispatch') r = await api('createDispatch', items, u, SID);
+    else if (TAB === 'inward') r = await api('saveInward', items, v('fSup'), v('fBill'), u, SID, v('fDate'));
+    else {
+      if (WRMODE === 'OUTWARD' && !DEST) throw new Error('Select Ram Mandir or Factory');
+      if (WRMODE === 'RETURN' && !v('fParty')) { $('fParty').focus(); throw new Error('Please enter the party name'); }
+      r = await api('saveOut', WRMODE, items, { dest: DEST, party: v('fParty'), reason: REASON }, u, SID);
     }
-    function apiLookup(code){
-      return jsonp({ action:"lookup", barcode:code });
-    }
-    function apiSave(items, tNo, who){
-      return jsonp({ action:"saveBatch", batch:JSON.stringify(items), transferNo:tNo, scannedBy:who });
-    }
+    CART = []; renderCart(); newSid(); if ($('fParty')) $('fParty').value = '';
+    if (r.challans) { msg('✔ Challan: ' + r.challans.map(function (c) { return c.challanNo; }).join(', '), true); showChallans(r.challans); }
+    else msg('✔ ' + r.message, true);
+  } catch (e) { msg(e.message, false); }
+  b.disabled = false; b.textContent = label;
+}
 
-    /* ---------- INACTIVITY ---------- */
-    var IDLE = 180, idleLeft = IDLE;
-    function resetIdle(){ idleLeft = IDLE; drawIdle(); }
-    function drawIdle(){
-      var m = Math.floor(idleLeft/60), s = idleLeft%60;
-      $("idle-label").innerText = "Inactivity: " + m + "m " + (s<10?"0":"") + s + "s";
-      $("idle-fill").style.width = (idleLeft/IDLE*100) + "%";
-    }
-    setInterval(function(){
-      idleLeft--;
-      if (idleLeft <= 0){ if (batch.length) setStatus("⚠️ Idle 3 mins. Please save the outward batch.", "error"); resetIdle(); }
-      else drawIdle();
-    }, 1000);
-    ["click","touchstart"].forEach(function(ev){ window.addEventListener(ev, resetIdle); });
-
-    /* ---------- BLUETOOTH HID SCANNER ---------- */
-    var btBuf = "", btTimer = null;
-    window.addEventListener("keydown", function(e){
-      resetIdle();
-      if (document.activeElement && document.activeElement.tagName === "INPUT") return;
-      if (onCooldown){ btBuf = ""; return; }
-      if (e.key === "Enter"){
-        var txt = btBuf.trim(); btBuf = "";
-        if (txt){ startLock(); handleScan(txt); }
-      } else if (e.key.length === 1){
-        btBuf += e.key;
-        clearTimeout(btTimer);
-        btTimer = setTimeout(function(){ btBuf = ""; }, 1500);
-      }
-    });
-
-    function startLock(){
-      onCooldown = true;
-      var left = 3;
-      $("lock-count").innerText = left;
-      $("lock-badge").classList.add("active");
-      clearInterval(cdInterval);
-      cdInterval = setInterval(function(){
-        left--;
-        if (left <= 0){ clearInterval(cdInterval); $("lock-badge").classList.remove("active"); onCooldown = false; }
-        else $("lock-count").innerText = left;
-      }, 1000);
-    }
-
-    /* ---------- BARCODE PARSING ----------
-       HUMARE CODES: R501 | 8202 | Rr03/RR53 | Ds1/Ds10
-       HUMARA LABEL = humara code + 5 digit weight:  R66900500 = R669 + 0.500 kg,  Ds100250 = Ds1 + 0.250 kg
-       Other material (EAN 8/12/13, Tdc01, Kd02, K1, 2008...) = poora code, kabhi todna nahi */
-    var OWN_CODE_RE = /^(R\d{3}|\d{4}|RR\d{2}|DS\d{1,2})$/i;
-    var WEIGHT_DIGITS = 5;
-    function parseCode(raw){
-      var c = String(raw).trim().replace(/^[$#£₤\s]+/g, "");
-      var w = c.slice(-WEIGHT_DIGITS), head = c.slice(0, -WEIGHT_DIGITS);
-      if (c.length > WEIGHT_DIGITS && /^\d{5}$/.test(w) && OWN_CODE_RE.test(head))
-        return { code:head, weight: parseFloat(w.slice(0,2) + "." + w.slice(2)) };
-      return { code:c, weight:null };
-    }
-
-    function unitOf(u){ var s = String(u || "").trim().toLowerCase(); return s ? s : "kg"; }
-    function isPcs(u){ return unitOf(u) === "pcs"; }
-    function fmtQty(q, u){ return q + " " + (isPcs(u) ? "pcs" : unitOf(u)); }
-
-    // FAST: item list phone me hai -> server ka intezaar nahi
-    function normCode(c){
-      c = String(c == null ? "" : c).replace(/[$#&£₤]/g, "").trim();
-      if (/^\d+$/.test(c)) return c.replace(/^0+(?=\d)/, "");
-      return c.toUpperCase();
-    }
-    var codeIndex = {};
-    function buildIndex(){
-      codeIndex = {};
-      products.forEach(function(p){ [p.barcode, p.pid].forEach(function(c){ var k = normCode(c); if (k && !codeIndex[k]) codeIndex[k] = p; }); });
-    }
-    function localLookup(full){
-      if (!products.length) return null;                     // list abhi nahi aayi -> server se
-      var hit = codeIndex[normCode(full)];
-      if (hit) return { success:true, data:hit, weight:null };
-      var p = parseCode(full);
-      if (p.code !== full){
-        var own = codeIndex[normCode(p.code)];
-        if (own) return { success:true, data:own, weight:p.weight };
-        return { success:false, itemCode:p.code, weight:p.weight };
-      }
-      return { success:false, itemCode:full, weight:null };
-    }
-
-    function handleScan(raw){
-      if (navigator.vibrate) navigator.vibrate(50);
-      var full = String(raw).trim().replace(/^[$#£₤\s]+/g, "");
-      var p = { code:full, weight:null };
-      current = { barcode:full, qty:1, product:"Code: " + full, category:"Loading...", unit:"kg" };
-      setStatus("⚡ Scanned: " + full, "success");
-
-      var local = localLookup(full);
-      (local ? Promise.resolve(local) : apiLookup(full)).then(function(r){
-        if (r && r.success && r.data){
-          current.barcode = r.data.barcode || r.data.pid || full;
-          current.product = r.data.name; current.category = r.data.category; current.unit = unitOf(r.data.unit);
-          p.weight = (r.weight > 0) ? r.weight : null;
-        } else {
-          current.barcode = (r && r.itemCode) || full;
-          current.product = "Item (" + current.barcode + ")"; current.category = "Master Missing";
-          p.weight = (r && r.weight > 0) ? r.weight : null;
+/* ============ CAMERA: continuous scan (native detector = fast, else html5-qrcode) ============ */
+var lastC = '', lastT = 0, candC = '', candN = 0;
+function loadLib(cb) {
+  if (window.Html5Qrcode) return cb();
+  var s = document.createElement('script'); s.src = 'https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js';
+  s.onload = cb; s.onerror = function () { stopCam(); msg('Camera scanner could not load', false); }; document.head.appendChild(s);
+}
+// Every detection comes here. Ignored while the qty popup is open; a code is accepted only after 2 identical reads;
+// the same code is not accepted again within 2.5 seconds.
+function camHit(txt) {
+  txt = String(txt || '').trim(); if (!txt || $('qtyBd').classList.contains('open')) return;
+  if (txt === candC) candN++; else { candC = txt; candN = 1; }
+  if (candN < 2) return;
+  if (txt === lastC && Date.now() - lastT < 2500) return;
+  lastC = txt; lastT = Date.now(); candN = 0;
+  onCode(txt);
+}
+async function startCam() {
+  if (CAM) return;
+  $('camBox').classList.add('open'); $('cam').innerHTML = '<div class="empty" style="color:#fff">Opening camera...</div>';
+  if ('BarcodeDetector' in window) {
+    try {
+      var det = new BarcodeDetector({ formats: ['ean_13', 'ean_8', 'code_128', 'code_39', 'upc_a', 'upc_e', 'itf', 'codabar'] });
+      var st = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment', width: { ideal: 1280 }, height: { ideal: 720 } } });
+      var v = document.createElement('video'); v.setAttribute('playsinline', ''); v.muted = true; v.srcObject = st;
+      $('cam').innerHTML = ''; $('cam').appendChild(v); await v.play();
+      CAM = { native: true, stream: st, run: true };
+      (async function loop() {
+        while (CAM && CAM.run) {
+          try { var r = await det.detect(v); if (r && r.length) camHit(r[0].rawValue); } catch (e) {}
+          await new Promise(function (ok) { setTimeout(ok, 90); });
         }
-        current.qty = p.weight !== null ? p.weight : 1;
-        next();
-      }).catch(function(){
-        var q = parseCode(full);
-        current.barcode = q.code; current.product = "Item (" + q.code + ")"; current.category = "Offline";
-        p.weight = q.weight; current.qty = q.weight !== null ? q.weight : 1;
-        next();
-      });
+      })();
+      return;
+    } catch (e) { /* fallback neeche */ }
+  }
+  loadLib(function () {
+    $('cam').innerHTML = '';
+    var F = Html5QrcodeSupportedFormats;
+    var h = new Html5Qrcode('cam', { formatsToSupport: [F.EAN_13, F.EAN_8, F.CODE_128, F.CODE_39, F.UPC_A, F.UPC_E, F.ITF, F.CODABAR], experimentalFeatures: { useBarCodeDetectorIfSupported: true }, verbose: false });
+    CAM = { native: false, h: h };
+    h.start({ facingMode: 'environment' }, { fps: 15, qrbox: function (w, hh) { return { width: Math.floor(w * 0.85), height: Math.floor(Math.min(hh * 0.4, 180)) }; } }, camHit, function () {})
+      .catch(function (e) { stopCam(); msg('Could not open camera: ' + e, false); });
+  });
+}
+function stopCam() {
+  if (CAM) {
+    if (CAM.native) { CAM.run = false; try { CAM.stream.getTracks().forEach(function (t) { t.stop(); }); } catch (e) {} }
+    else { try { CAM.h.stop().catch(function () {}); } catch (e) {} }
+    CAM = null;
+  }
+  $('camBox').classList.remove('open'); $('cam').innerHTML = '';
+  candC = ''; candN = 0;
+}
 
-      function next(){
-        if (p.weight !== null && !isPcs(current.unit)) addItem(current.qty);
-        else {
-          $("pop-name").innerText = current.product;
-          $("pop-cat").innerText = current.category;
-          $("pop-qty").value = "1";
-          $("pop-label").innerText = isPcs(current.unit) ? "Enter Quantity (Pcs)" : "Enter Weight (" + unitOf(current.unit) + ")";
-          $("pop-qty").step = isPcs(current.unit) ? "1" : "any";
-          $("pop-manual").style.display = "block";
-          $("pop-bg").classList.add("open");
-          setTimeout(function(){ $("pop-qty").focus(); $("pop-qty").select(); }, 100);
-        }
-      }
-    }
+/* ============ RECEIVE (counter: dispatch | factory: return) ============ */
+var RECV = [];
+async function vReceive() {
+  document.documentElement.style.setProperty('--acc', 'var(--green)'); document.documentElement.style.setProperty('--acc-s', 'var(--green-s)');
+  $('view').innerHTML = '<div class="empty">Loading pending challans...</div>';
+  try { RECV = await api(TAB === 'receive' ? 'getPendingDispatch' : 'getPendingReturns'); drawRecv(); }
+  catch (e) { $('view').innerHTML = '<div class="msg err">' + esc(e.message) + '</div><div style="text-align:center;margin-top:10px"><button class="btn light sm" onclick="vReceive()">⟳ Retry</button></div>'; }
+}
+function drawRecv() {
+  var head = '<div class="row" style="margin-bottom:12px"><div class="note">' + (TAB === 'receive' ? 'Mithai and Bakery dispatches for Vishrambagh — loaded automatically. Check the received qty and tap Receive. (Bakery challans received here are also marked Received in the bakery system.)' : 'Goods sent from the Vishrambagh counter to the factory. On receive, the Return tab in the Mithai sheet is also marked Received.') + '</div><button class="btn light sm" onclick="vReceive()">⟳ Refresh</button></div><div id="msg" class="msg"></div>';
+  if (!RECV.length) { $('view').innerHTML = head + '<div class="empty" style="padding:40px">✔ No pending challans</div>'; return; }
+  $('view').innerHTML = head + '<div class="cards">' + RECV.map(function (c, ci) {
+    var src = c.source === 'BAKERY' || String(c.challanNo).indexOf('BK-') === 0 ? '<span class="tag src bk">🍞 Bakery</span>' : (c.source === 'RAMMANDIR' || String(c.challanNo).indexOf('RM-') === 0) ? '<span class="tag src rm">🏪 Ram Mandir</span>' : (TAB === 'receive' ? '<span class="tag src mi">🍬 Mithai</span>' : '');
+    return '<div class="card' + (src.indexOf(' bk') !== -1 ? ' cbk' : '') + '"><h3>' + esc(c.challanNo) + ' ' + src + ' <span class="tag">Pending</span></h3><div class="meta">' + esc(c.date) + ' · ' + esc(c.from) + ' → ' + esc(c.to) + (c.note ? ' · ' + esc(c.note) : '') + '</div>' +
+      '<table><tr><th>Item</th><th class="n">Challan Qty</th><th class="n">Received</th></tr>' +
+      c.items.map(function (it, i) { return '<tr><td>' + esc(it.name) + '</td><td class="n">' + it.qty + '</td><td class="n"><input style="width:78px;text-align:right;padding:7px" type="number" step="any" inputmode="decimal" id="q' + ci + '_' + i + '" value="' + it.qty + '"></td></tr>'; }).join('') +
+      '</table><div class="row" style="margin-top:10px"><input id="u' + ci + '" placeholder="Your name" value="' + esc(user()) + '"><button class="btn green sm" id="b' + ci + '" onclick="doRecv(' + ci + ')">✔ Receive</button></div>' +
+      '<div style="margin-top:8px"><button class="btn light sm" onclick="previewRecv(' + ci + ')">🖨 Challan</button></div></div>';
+  }).join('') + '</div>';
+}
+async function doRecv(ci) {
+  var c = RECV[ci], u = $('u' + ci).value.trim(); if (!u) return msg('Please enter your name', false);
+  localStorage.setItem('vb_user', u);
+  var q = c.items.map(function (_, i) { return $('q' + ci + '_' + i).value; });
+  var b = $('b' + ci); b.disabled = true; b.textContent = '...';
+  try {
+    var r = await api(TAB === 'receive' ? 'receiveDispatch' : 'receiveReturn', c.challanNo, q, u, 'rc_' + c.challanNo + '_' + Date.now().toString(36));
+    toast('✔ ' + r.message);
+    RECV.splice(ci, 1); drawRecv();
+    if (r.challan) { showChallans([r.challan]); if (r.differences && r.differences.length) msg('Differences: ' + r.differences.map(esc).join(' · '), false); }
+    else if (r.differences && r.differences.length) alert('Differences:\n' + r.differences.join('\n'));
+  } catch (e) { msg(e.message, false); b.disabled = false; b.textContent = '✔ Receive'; }
+}
 
-    function popDone(){
-      var q = parseFloat($("pop-qty").value);
-      if (isNaN(q) || q <= 0){ alert("Please enter a valid weight / quantity!"); return; }
-      if (isPcs(current.unit) && q % 1 !== 0){ alert("Pcs item hai — poori sankhya daalo (jaise 1, 2, 10)."); return; }
-      $("pop-bg").classList.remove("open");
-      $("pop-qty").blur();
-      addItem(q);
-    }
-    function popCancel(){ $("pop-bg").classList.remove("open"); $("pop-qty").blur(); }
+/* ============ STOCK REPORT (From / To / Category) ============ */
+var REP = { rows: [], from: '', to: '', cat: 'All', sub: 'All', minus: false };
+function vReport() {
+  var t = todayStr();
+  REP.from = REP.from || t; REP.to = REP.to || t;
+  $('view').innerHTML =
+    '<div class="box noprint" style="margin-bottom:14px"><div class="rfil">' +
+      '<div><span class="lbl">From</span><input id="rFrom" type="date" value="' + REP.from + '" max="' + t + '"></div>' +
+      '<div><span class="lbl">To</span><input id="rTo" type="date" value="' + REP.to + '" max="' + t + '"></div>' +
+      '<div><span class="lbl">Category</span><select id="rCat" onchange="catChange(\'r\')">' + catOpts(REP.cat) + '</select></div>' +
+      '<div><span class="lbl">Sub Category</span><select id="rSub">' + subOpts(REP.cat, REP.sub) + '</select></div>' +
+      '<div style="align-self:end"><button class="btn acc" onclick="runReport()">🔎 Show</button></div>' +
+    '</div><div class="row" style="margin-top:10px"><input id="rSearch" placeholder="🔍 Filter item..." oninput="drawReport()"><button id="rMinus" class="btn sm ' + (REP.minus ? 'acc' : 'light') + '" style="' + (REP.minus ? 'background:var(--terra)' : 'color:var(--terra)') + '" onclick="toggleMinus()">🔻 Minus Stock</button><button class="btn light sm" onclick="printReport()">🖨 Print</button></div>' +
+    '<div id="msg" class="msg"></div></div>' +
+    '<div id="rOut"><div class="empty">Select dates and press Show.</div></div>';
+  getMeta().then(function () { var c = $('rCat'); if (!c) return; c.innerHTML = catOpts(REP.cat); $('rSub').innerHTML = subOpts(REP.cat, REP.sub); }).catch(function () {});
+  runReport();
+}
+async function runReport() {
+  REP.from = $('rFrom').value || todayStr(); REP.to = $('rTo').value || REP.from; REP.cat = $('rCat').value || 'All'; REP.sub = $('rSub').value || 'All';
+  if (REP.to < REP.from) { var x = REP.to; REP.to = REP.from; REP.from = x; $('rFrom').value = REP.from; $('rTo').value = REP.to; }
+  $('rOut').innerHTML = '<div class="empty">⏳ Calculating stock...</div>';
+  try {
+    var r = await api('stockReport', REP.from, REP.to, REP.cat, REP.sub);
+    REP.rows = r.rows; REP.res = r;
+    if (r.from !== REP.from) { REP.from = r.from; $('rFrom').value = r.from; }
+    msg(r.errors && r.errors.length ? '⚠ ' + r.errors.map(esc).join(' | ') : '', !(r.errors && r.errors.length));
+    drawReport();
+  } catch (e) { $('rOut').innerHTML = '<div class="msg err">' + esc(e.message) + '</div>'; }
+}
+function fmtD(k) { var p = String(k).split('-'); return p.length === 3 ? p[2] + '/' + p[1] + '/' + p[0] : k; }
+function n2(x) { return (Math.round(x * 100) / 100).toLocaleString('en-IN'); }
+function drawReport() {
+  var q = ($('rSearch') ? $('rSearch').value : '').trim().toLowerCase();
+  var rows = REP.rows.filter(function (r) { return (!q || r.item.toLowerCase().indexOf(q) !== -1) && (!REP.minus || r.close < 0); });
+  if (REP.minus) rows.sort(function (a, b) { return a.close - b.close; });
+  var t = { open: 0, inn: 0, recv: 0, sales: 0, out: 0, close: 0, bal: 0 };
+  rows.forEach(function (r) { t.open += r.open; t.inn += r.inn; t.recv += (r.recv || 0); t.sales += r.sales; t.out += r.out; t.close += r.close; t.bal += r.bal; });
+  var title = (REP.minus ? '🔻 MINUS STOCK · ' : '') + 'Stock Report · ' + fmtD(REP.from) + (REP.to !== REP.from ? ' to ' + fmtD(REP.to) : '') + ' · ' + REP.cat + ' / ' + REP.sub;
+  $('rOut').innerHTML =
+    '<div class="kpis">' + [['Opening', t.open], ['Inward', t.inn], ['Receive', t.recv], ['Sales', t.sales], ['Outward', t.out], ['Closing', t.close], ['Balance ₹', t.bal]].map(function (k) {
+      return '<div class="kpi"><span>' + k[0] + '</span><b>' + (k[0] === 'Balance ₹' ? '₹' + Math.round(k[1]).toLocaleString('en-IN') : n2(k[1])) + '</b></div>'; }).join('') + '</div>' +
+    '<div class="rpt"><div class="rhd">RAGHUVIR SWEETS & BAKERS — VISHRAMBAGH<br><small>' + esc(title) + ' · ' + rows.length + ' items</small></div>' +
+    '<div class="tw"><table class="rt"><thead><tr><th>Item Name</th><th>Category</th><th>Sub Category</th><th class="n">Opening Stock</th><th class="n">Total Inward</th><th class="n">Total Receive<br><small>(dispatched)</small></th><th class="n">Sales</th><th class="n">Outward</th><th class="n">Closing Stock</th><th class="n">Balance ₹</th><th>Unit</th></tr></thead><tbody>' +
+    rows.map(function (r) {
+      return '<tr' + (r.close < 0 ? ' class="neg"' : '') + '><td>' + esc(r.item) + '</td><td>' + esc(r.cat) + '</td><td>' + esc(r.sub || '') + '</td><td class="n">' + n2(r.open) + '</td><td class="n">' + n2(r.inn) + '</td><td class="n">' + n2(r.recv || 0) + '</td><td class="n">' + n2(r.sales) +
+        '</td><td class="n">' + n2(r.out) + '</td><td class="n"><b>' + n2(r.close) + '</b></td><td class="n">' + Math.round(r.bal).toLocaleString('en-IN') + '</td><td>' + esc(r.unit || '') + '</td></tr>';
+    }).join('') +
+    '</tbody><tfoot><tr><th>TOTAL (' + rows.length + ')</th><th></th><th></th><th class="n">' + n2(t.open) + '</th><th class="n">' + n2(t.inn) + '</th><th class="n">' + n2(t.recv) + '</th><th class="n">' + n2(t.sales) + '</th><th class="n">' + n2(t.out) + '</th><th class="n">' + n2(t.close) + '</th><th class="n">₹' + Math.round(t.bal).toLocaleString('en-IN') + '</th><th></th></tr></tfoot></table></div>' +
+    (rows.length ? '' : '<div class="empty">' + (REP.minus ? '✅ No minus stock for this selection.' : 'No stock movement for this selection.') + '</div>') +
+    '<div class="note" style="margin-top:6px">Opening = closing stock of the day before ' + fmtD(REP.from) + '. Total Inward = goods inwarded at the counter. Total Receive = received from Mithai / Bakery dispatch. Closing = Opening + Inward + Receive − Sales − Outward. Balance = Closing × Sale Rate.</div></div>';
+}
+/* ============ ADMIN: Reorder + Stock Summary ============ */
+var META = null, RO = { asOf: '', cover: 10, avg: 30, cat: 'All', sub: 'All', rows: [] }, SUM = { date: '', cat: 'All', sub: 'All', rows: [] };
+try { META = JSON.parse(localStorage.getItem('vb_meta') || 'null'); } catch (e) {}
+var _metaP = null;
+function getMeta() {
+  if (!_metaP) _metaP = api('adminMeta').then(function (m) { META = m; try { localStorage.setItem('vb_meta', JSON.stringify(m)); } catch (e) {} return m; });
+  return META ? Promise.resolve(META) : _metaP;
+}
+function catOpts(sel) { return '<option>All</option>' + Object.keys((META && META.cats) || {}).map(function (c) { return '<option' + (c === sel ? ' selected' : '') + '>' + esc(c) + '</option>'; }).join(''); }
+function subOpts(cat, sel) { var l = cat && cat !== 'All' && META ? (META.cats[cat] || []) : []; if (!l.length && META) { var u = {}; Object.keys(META.cats).forEach(function (c) { META.cats[c].forEach(function (x) { u[x] = 1; }); }); l = Object.keys(u).sort(); }
+  return '<option>All</option>' + l.map(function (c) { return '<option' + (c === sel ? ' selected' : '') + '>' + esc(c) + '</option>'; }).join(''); }
+function catChange(pre) { $(pre + 'Sub').innerHTML = subOpts($(pre + 'Cat').value, 'All'); }
+function filterBox(pre, extra, btn) {
+  return '<div class="box noprint" style="margin-bottom:14px"><div class="afil">' + extra +
+    '<div><span class="lbl">Category</span><select id="' + pre + 'Cat" onchange="catChange(\'' + pre + '\')"></select></div>' +
+    '<div><span class="lbl">Sub Category</span><select id="' + pre + 'Sub"></select></div>' +
+    '<div style="align-self:end">' + btn + '</div></div>' +
+    '<div class="row" style="margin-top:10px"><input id="' + pre + 'Search" placeholder="🔍 Filter item..." oninput="' + (pre === 'ro' ? 'drawReorder()' : 'drawSummary()') + '"><button class="btn light sm" onclick="printReport()">🖨 Print</button></div><div id="msg" class="msg"></div></div>';
+}
+async function vReorder() {
+  var t = todayStr(); RO.asOf = RO.asOf || t;
+  $('view').innerHTML = filterBox('ro',
+    '<div><span class="lbl">Stock as of</span><input id="roDate" type="date" value="' + RO.asOf + '" max="' + t + '"></div>' +
+    '<div><span class="lbl">Reorder for (days)</span><input id="roCover" type="number" min="1" value="' + RO.cover + '"></div>' +
+    '<div><span class="lbl">Avg sales of last (days)</span><input id="roAvg" type="number" min="1" value="' + RO.avg + '"></div>',
+    '<button class="btn acc" onclick="runReorder()">🧮 Calculate</button>') + '<div id="rOut"><div class="empty">Enter days and press Calculate.</div></div>';
+  try { await getMeta(); } catch (e) { msg(e.message, false); }
+  $('roCat').innerHTML = catOpts(RO.cat); $('roSub').innerHTML = subOpts(RO.cat, RO.sub);
+  if (RO.rows.length) drawReorder();
+}
+async function runReorder() {
+  RO.asOf = $('roDate').value || todayStr(); RO.cover = Number($('roCover').value) || 10; RO.avg = Number($('roAvg').value) || 30; RO.cat = $('roCat').value; RO.sub = $('roSub').value;
+  $('rOut').innerHTML = '<div class="empty">⏳ Calculating reorder...</div>';
+  try { var r = await api('reorder', RO.asOf, RO.cover, RO.avg, RO.cat, RO.sub); RO.rows = r.rows; RO.res = r;
+    msg(r.errors && r.errors.length ? '⚠ ' + r.errors.map(esc).join(' | ') : '', true); drawReorder();
+  } catch (e) { $('rOut').innerHTML = '<div class="msg err">' + esc(e.message) + '</div>'; }
+}
+function drawReorder() {
+  var q = ($('roSearch') ? $('roSearch').value : '').trim().toLowerCase(), r = RO.res || {};
+  var rows = RO.rows.filter(function (x) { return !q || x.item.toLowerCase().indexOf(q) !== -1; }), need = rows.filter(function (x) { return x.re > 0; }).length;
+  $('rOut').innerHTML = '<div class="kpis"><div class="kpi"><span>Items</span><b>' + rows.length + '</b></div><div class="kpi"><span>To order</span><b style="color:var(--terra)">' + need + '</b></div><div class="kpi"><span>Stock as of</span><b>' + fmtD(r.asOf || RO.asOf) + '</b></div><div class="kpi"><span>Avg period</span><b>' + (r.avgDays || RO.avg) + ' d</b></div><div class="kpi"><span>Reorder for</span><b>' + (r.coverDays || RO.cover) + ' d</b></div></div>' +
+    '<div class="rpt"><div class="rhd">RAGHUVIR SWEETS & BAKERS — VISHRAMBAGH<br><small>Reorder · stock as of ' + fmtD(r.asOf || RO.asOf) + ' · avg sales ' + fmtD(r.from || '') + ' to ' + fmtD(r.asOf || '') + ' (' + (r.avgDays || RO.avg) + ' days) · for ' + (r.coverDays || RO.cover) + ' days · ' + esc(RO.cat) + ' / ' + esc(RO.sub) + '</small></div>' +
+    '<div class="tw"><table class="rt"><thead><tr><th>Item Name</th><th>Category</th><th>Sub Category</th><th class="n">Average Daily Sales<br><small>(last ' + (r.avgDays || RO.avg) + ' days)</small></th><th class="n">Reorder Qty<br><small>(for ' + (r.coverDays || RO.cover) + ' days)</small></th><th>Unit</th></tr></thead><tbody>' +
+    rows.map(function (x) { return '<tr><td>' + esc(x.item) + '</td><td>' + esc(x.cat) + '</td><td>' + esc(x.sub) + '</td><td class="n" title="' + n2(x.sold) + ' sold on ' + (x.days || 0) + ' sale days">' + n2(x.avg) + '</td><td class="n rq">' + n2(x.re) + '</td><td>' + esc(x.unit || '') + '</td></tr>'; }).join('') +
+    '</tbody></table></div>' + (rows.length ? '' : '<div class="empty">No items with sales in this period.</div>') +
+    '<div class="note" style="margin-top:6px">Average Daily Sales = total sales of the last ' + (r.avgDays || RO.avg) + ' days ÷ number of days the item was actually sold (days with no sale are not counted). Reorder Qty = Average Daily Sales × ' + (r.coverDays || RO.cover) + ' days − current stock (never below 0).</div></div>';
+}
+/* ---- Stock Summary: day-wise ledger of one item (or a category) ---- */
+function itemsFor(cat, sub) { return ((META && META.items) || []).filter(function (i) { return (!cat || cat === 'All' || i[1] === cat) && (!sub || sub === 'All' || i[2] === sub); }); }
+function fillItems(pre) { var l = itemsFor($(pre + 'Cat').value, $(pre + 'Sub').value); $(pre + 'List').innerHTML = l.map(function (i) { return '<option value="' + esc(i[0]) + '">'; }).join(''); }
+function itemPicked(pre) {
+  var v = $(pre + 'Item').value.trim().toLowerCase(), it = ((META && META.items) || []).filter(function (i) { return i[0].toLowerCase() === v; })[0];
+  if (!it) return;
+  $(pre + 'Cat').value = it[1]; $(pre + 'Sub').innerHTML = subOpts(it[1], it[2]); $(pre + 'Sub').value = it[2]; fillItems(pre);
+}
+function rangeInputs(pre, o) { var t = todayStr();
+  return '<div><span class="lbl">From</span><input id="' + pre + 'From" type="date" value="' + o.from + '" max="' + t + '"></div><div><span class="lbl">To</span><input id="' + pre + 'To" type="date" value="' + o.to + '" max="' + t + '"></div>'; }
+function catSubInputs(pre, o, onSub) {
+  return '<div><span class="lbl">Category</span><select id="' + pre + 'Cat" onchange="catChange(\'' + pre + '\');' + onSub + '"></select></div>' +
+    '<div><span class="lbl">Sub Category</span><select id="' + pre + 'Sub" onchange="' + onSub + '"></select></div>'; }
+var LED = { from: '', to: '', cat: 'All', sub: 'All', item: '', res: null };
+async function vSummary() {
+  var t = todayStr(); LED.to = LED.to || t; LED.from = LED.from || LED.to.slice(0, 8) + '01';
+  $('view').innerHTML = '<div class="box noprint" style="margin-bottom:14px"><div class="afil">' + rangeInputs('su', LED) + catSubInputs('su', LED, 'fillItems(\'su\')') +
+    '<div style="grid-column:span 2"><span class="lbl">Item (type to search)</span><input id="suItem" list="suList" value="' + esc(LED.item) + '" placeholder="All items of the selected category" onchange="itemPicked(\'su\')"><datalist id="suList"></datalist></div>' +
+    '</div><div class="row" style="margin-top:10px"><button class="btn acc" onclick="runLedger()">🔎 Show</button><button class="btn light sm" onclick="$(\'suItem\').value=\'\'">✖ Clear item</button><button class="btn light sm" onclick="printReport()">🖨 Print</button></div><div id="msg" class="msg"></div></div>' +
+    '<div id="rOut"><div class="empty">Select dates, category / item and press Show.</div></div>';
+  try { await getMeta(); } catch (e) { msg(e.message, false); }
+  $('suCat').innerHTML = catOpts(LED.cat); $('suSub').innerHTML = subOpts(LED.cat, LED.sub); fillItems('su');
+  if (LED.res) drawLedger();
+}
+async function runLedger() {
+  LED.from = $('suFrom').value || todayStr(); LED.to = $('suTo').value || LED.from; LED.cat = $('suCat').value; LED.sub = $('suSub').value; LED.item = $('suItem').value.trim();
+  if (!LED.item && LED.cat === 'All' && LED.sub === 'All') { msg('Select an item, or at least a Category', false); return; }
+  $('rOut').innerHTML = '<div class="empty">⏳ Loading...</div>';
+  try { LED.res = await api('itemLedger', LED.from, LED.to, LED.cat, LED.sub, LED.item);
+    msg(LED.res.errors && LED.res.errors.length ? '⚠ ' + LED.res.errors.map(esc).join(' | ') : '', true); drawLedger();
+  } catch (e) { $('rOut').innerHTML = '<div class="msg err">' + esc(e.message) + '</div>'; }
+}
+function drawLedger() {
+  var r = LED.res, t = { inn: 0, recv: 0, out: 0, sales: 0 }; r.rows.forEach(function (x) { for (var k in t) t[k] += x[k]; });
+  var what = r.item ? r.item : (LED.cat + ' / ' + LED.sub + ' (' + r.items + ' items)'), u = r.unit ? ' ' + esc(r.unit) : '';
+  var last = r.rows.length ? r.rows[r.rows.length - 1].bal : r.opening;
+  $('rOut').innerHTML = '<div class="kpis"><div class="kpi"><span>Opening</span><b>' + n2(r.opening) + '</b></div><div class="kpi"><span>Inward</span><b>' + n2(t.inn) + '</b></div><div class="kpi"><span>Outward</span><b>' + n2(t.out) + '</b></div><div class="kpi"><span>Balance</span><b>' + n2(last) + '</b></div></div>' +
+    '<div class="rpt"><div class="rhd">RAGHUVIR SWEETS & BAKERS — VISHRAMBAGH<br><small>Stock Summary · ' + esc(what) + ' · ' + fmtD(r.from) + ' to ' + fmtD(r.to) + '</small></div>' +
+    '<div style="font-weight:700;margin:4px 2px 8px">' + esc(what) + '</div>' +
+    '<div class="tw"><table class="rt" style="min-width:520px"><thead><tr><th>Date</th><th class="n">Inward<br><small>(Receive)</small></th><th class="n">Outward<br><small>(Sale)</small></th><th class="n">Balance<br><small>(closing stock)</small></th></tr></thead><tbody>' +
+    '<tr><td><i>Opening (' + fmtD(r.from) + ')</i></td><td></td><td></td><td class="n"><b>' + n2(r.opening) + '</b></td></tr>' +
+    r.rows.map(function (x) { return '<tr' + (x.bal < 0 ? ' class="neg"' : '') + '><td>' + fmtD(x.date) + '</td><td class="n">' + n2(x.inn) + (x.recv ? ' <small>(' + n2(x.recv) + ')</small>' : '') + '</td><td class="n">' + n2(x.out) + (x.sales ? ' <small>(' + n2(x.sales) + ')</small>' : '') + '</td><td class="n"><b>' + n2(x.bal) + '</b>' + u + '</td></tr>'; }).join('') +
+    '</tbody><tfoot><tr><th>TOTAL</th><th class="n">' + n2(t.inn) + ' <small>(' + n2(t.recv) + ')</small></th><th class="n">' + n2(t.out) + ' <small>(' + n2(t.sales) + ')</small></th><th class="n">' + n2(last) + '</th></tr></tfoot></table></div>' +
+    '<div class="note" style="margin-top:6px">Inward = counter inward + receive from Mithai / Bakery / Ram Mandir (receive part in brackets). Outward = outward / return + sales (sales part in brackets). Balance = closing stock of that day.</div></div>';
+}
+/* ---- Value Report (₹, day-wise) ---- */
+var VAL = { from: '', to: '', cat: 'All', sub: 'All', res: null };
+async function vValue() {
+  var t = todayStr(); VAL.to = VAL.to || t; VAL.from = VAL.from || VAL.to.slice(0, 8) + '01';
+  $('view').innerHTML = '<div class="box noprint" style="margin-bottom:14px"><div class="afil">' + rangeInputs('va', VAL) + catSubInputs('va', VAL, '') +
+    '<div style="align-self:end"><button class="btn acc" onclick="runValue()">🔎 Show</button></div><div style="align-self:end"><button class="btn light sm" onclick="printReport()">🖨 Print</button></div></div><div id="msg" class="msg"></div></div>' +
+    '<div id="rOut"><div class="empty">Select dates and press Show.</div></div>';
+  try { await getMeta(); } catch (e) { msg(e.message, false); }
+  $('vaCat').innerHTML = catOpts(VAL.cat); $('vaSub').innerHTML = subOpts(VAL.cat, VAL.sub);
+  if (VAL.res) drawValue(); else runValue();
+}
+async function runValue() {
+  VAL.from = $('vaFrom').value || todayStr(); VAL.to = $('vaTo').value || VAL.from; VAL.cat = $('vaCat').value; VAL.sub = $('vaSub').value;
+  $('rOut').innerHTML = '<div class="empty">⏳ Calculating...</div>';
+  try { VAL.res = await api('valueReport', VAL.from, VAL.to, VAL.cat, VAL.sub);
+    msg(VAL.res.errors && VAL.res.errors.length ? '⚠ ' + VAL.res.errors.map(esc).join(' | ') : '', true); drawValue();
+  } catch (e) { $('rOut').innerHTML = '<div class="msg err">' + esc(e.message) + '</div>'; }
+}
+function rs(v) { return '₹' + Math.round(v).toLocaleString('en-IN'); }
+function drawValue() {
+  var r = VAL.res, t = { inv: 0, outv: 0, salev: 0, diff: 0 }; r.rows.forEach(function (x) { for (var k in t) t[k] += x[k]; });
+  $('rOut').innerHTML = '<div class="kpis">' + [['Inward Value', t.inv], ['Outward Value', t.outv], ['Sales Value', t.salev], ['Sales − Inward', t.diff]].map(function (k) { return '<div class="kpi"><span>' + k[0] + '</span><b' + (k[1] < 0 ? ' style="color:var(--terra)"' : '') + '>' + rs(k[1]) + '</b></div>'; }).join('') + '</div>' +
+    '<div class="rpt"><div class="rhd">RAGHUVIR SWEETS & BAKERS — VISHRAMBAGH<br><small>Value Report · ' + fmtD(r.from) + ' to ' + fmtD(r.to) + ' · ' + esc(VAL.cat) + ' / ' + esc(VAL.sub) + '</small></div>' +
+    '<div class="tw"><table class="rt" style="min-width:620px"><thead><tr><th>Date</th><th class="n">Inward Value</th><th class="n">Outward Value<br><small>(outward + return)</small></th><th class="n">Sales Value</th><th class="n">Sales Difference<br><small>(Sales − Inward)</small></th></tr></thead><tbody>' +
+    r.rows.map(function (x) { return '<tr><td>' + fmtD(x.date) + '</td><td class="n">' + rs(x.inv) + '</td><td class="n">' + rs(x.outv) + '</td><td class="n">' + rs(x.salev) + '</td><td class="n"' + (x.diff < 0 ? ' style="color:var(--terra);font-weight:700"' : ' style="color:var(--green);font-weight:700"') + '>' + rs(x.diff) + '</td></tr>'; }).join('') +
+    '</tbody><tfoot><tr><th>TOTAL</th><th class="n">' + rs(t.inv) + '</th><th class="n">' + rs(t.outv) + '</th><th class="n">' + rs(t.salev) + '</th><th class="n">' + rs(t.diff) + '</th></tr></tfoot></table></div>' +
+    '<div class="note" style="margin-top:6px">Inward Value = (counter inward + receive) × Sale Rate. Outward Value = (outward + return) × Sale Rate. Sales Value = amount from the uploaded Sale Register. Sales Difference = Sales Value − Inward Value.</div></div>';
+}
+function toggleMinus() {
+  REP.minus = !REP.minus; var b = $('rMinus');
+  if (b) { b.className = 'btn sm ' + (REP.minus ? 'acc' : 'light'); b.style.cssText = REP.minus ? 'background:var(--terra)' : 'color:var(--terra)'; b.textContent = REP.minus ? '🔻 Minus Stock ✓' : '🔻 Minus Stock'; }
+  if (REP.rows.length || REP.res) drawReport(); else runReport();
+}
+function printReport() { document.body.classList.add('printing-report'); window.print(); setTimeout(function () { document.body.classList.remove('printing-report'); }, 500); }
 
-    function addItem(q){
-      var it = { barcode:current.barcode, product:current.product, category:current.category, qty:q, unit:unitOf(current.unit) };
-      batch.unshift(it);
-      $("pv-name").innerText = $("sp-name").innerText = it.product;
-      $("pv-code").innerText = "Code: " + it.barcode;
-      $("sp-code").innerText = "Barcode: " + it.barcode;
-      $("pv-qty").innerText = $("sp-qty").innerText = (isPcs(it.unit) ? "Qty: " : "Weight: ") + fmtQty(it.qty, it.unit);
-      persist(); render();
-      setStatus("✅ Added: " + it.product + " (" + fmtQty(it.qty, it.unit) + ")", "success");
-    }
+/* ============ CHALLAN PRINT ============ */
+// Pending challan preview (before receiving) — from the card data
+function previewRecv(ci) {
+  var c = RECV[ci]; if (!c) return;
+  showChallans([{ challanNo: c.challanNo, type: TAB === 'receive' ? 'DISPATCH' : 'RETURN', date: c.date, from: c.from, to: c.to, status: 'Pending', createdBy: c.from, note: c.note,
+    items: c.items.map(function (it) { var m = BYNAME[String(it.name).toLowerCase()] || {}; return { name: it.name, qty: it.qty, unit: m.unit || '', rate: 0 }; }) }]);
+}
+function showChallans(list) {
+  $('printArea').innerHTML = list.map(function (c, k) {
+    var recd = c.receivedBy && c.status !== 'Pending', isMithai = String(c.challanNo).indexOf('MD-') === 0, isBakery = String(c.challanNo).indexOf('BK-') === 0, isRM = String(c.challanNo).indexOf('RM-') === 0;
+    var tot = 0, title = c.type === 'DISPATCH' ? (recd ? (isMithai ? 'MITHAI RECEIVE CHALLAN' : isBakery ? 'BAKERY RECEIVE CHALLAN' : isRM ? 'RAM MANDIR RECEIVE CHALLAN' : 'RECEIVE CHALLAN') : (isMithai ? 'MITHAI DISPATCH CHALLAN' : isBakery ? 'BAKERY DISPATCH CHALLAN' : isRM ? 'RAM MANDIR TRANSFER CHALLAN' : 'DELIVERY CHALLAN'))
+      : (c.type === 'OUTWARD' || String(c.challanNo).indexOf('CH-O') === 0) ? (recd && c.type === 'RETURN' ? 'FACTORY RECEIVE CHALLAN' : 'OUTWARD CHALLAN') : (recd && c.type === 'RETURN' ? 'RETURN RECEIVE CHALLAN' : 'RETURN CHALLAN');
+    return '<div class="chn" style="' + (k ? 'page-break-before:always;margin-top:28px' : '') + '"><div class="hd"><b>RAGHUVIR SWEETS &amp; BAKERS</b>' + title + '</div>' +
+      '<table style="margin-bottom:8px"><tr><td><b>Challan No:</b> ' + esc(c.challanNo) + '</td><td><b>Date:</b> ' + esc(c.date) + '</td></tr><tr><td><b>From:</b> ' + esc(c.from) + '</td><td><b>To:</b> ' + esc(c.to) + '</td></tr>' +
+      (c.note ? '<tr><td colspan="2"><b>Reason:</b> ' + esc(c.note) + '</td></tr>' : '') + '</table>' +
+      '<table><tr><th>#</th><th>Item</th><th class="n">Qty</th><th>Unit</th><th class="n">Rate</th><th class="n">Amount</th><th class="n">Received</th></tr>' +
+      c.items.map(function (it, i) { var a = (Number(it.qty) || 0) * (it.rate || 0); tot += a; return '<tr><td>' + (i + 1) + '</td><td>' + esc(it.name) + '</td><td class="n">' + it.qty + '</td><td>' + esc(it.unit) + '</td><td class="n">' + (it.rate || '') + '</td><td class="n">' + a.toFixed(2) + '</td><td class="n">' + (it.received === '' || it.received == null ? '' : it.received) + '</td></tr>'; }).join('') +
+      '<tr><th colspan="5">Total (' + c.items.length + ' items)</th><th class="n">₹' + tot.toFixed(2) + '</th><th></th></tr></table>' + '<p>Status: <b>' + esc(c.status || '') + '</b>' + (c.receivedBy ? ' · Received by: ' + esc(c.receivedBy) : '') + (c.receivedAt ? ' · Received at: ' + esc(c.receivedAt) : '') + (c.dispatchTime ? '<br>Dispatched at: ' + esc(c.dispatchTime) : '') + '</p>' +
+      '<div class="sign"><span>Sender signature<br>(' + esc(isMithai ? 'Mithai Factory' : isBakery ? 'Bakery Factory' : isRM ? 'Ram Mandir' : c.createdBy) + ')</span><span>Receiver signature' + (c.receivedBy ? '<br>(' + esc(c.receivedBy) + ')' : '') + '</span></div></div>';
+  }).join('');
+  $('challanBd').classList.add('open');
+}
+function closeChallan() { $('challanBd').classList.remove('open'); }
 
-    function delItem(i){ batch.splice(i,1); persist(); render(); setStatus("Entry removed.", "success"); }
+/* ============ BLUETOOTH / USB SCANNER (works anywhere on the page) ============
+   A Bluetooth scanner acts like a keyboard that types very fast and ends with Enter (or Tab).
+   We listen to every key on the page: if 3+ characters arrive faster than a human can type,
+   it is a scan — even if the cursor is not in the scan box.
+   - Qty popup open + new scan  -> the typed qty is saved for the previous item, then the new item is processed.
+   - Scanner without Enter suffix -> detected after a short pause.                                            */
+var KB = { buf: '', times: [], timer: null, target: null };
+var SCAN_GAP = 45;   // ms between characters from a scanner (humans are slower than this)
+var SCAN_MIN = 3;    // minimum length of a barcode
+function kbIsScan() {
+  if (KB.buf.length < SCAN_MIN) return false;
+  var t = KB.times, gaps = 0;
+  for (var i = 1; i < t.length; i++) gaps += t[i] - t[i - 1];
+  return t.length < 2 || gaps / (t.length - 1) < SCAN_GAP;
+}
+function kbReset() { KB.buf = ''; KB.times = []; KB.target = null; clearTimeout(KB.timer); }
+function kbFire() {
+  var code = KB.buf, tgt = KB.target;
+  kbReset();
+  // remove the scanned characters if they were typed into a text box
+  if (tgt && typeof tgt.value === 'string' && tgt.value.slice(-code.length) === code) tgt.value = tgt.value.slice(0, -code.length);
+  if (!$('scan')) { toast('Open Inward or Outward / Return to scan'); return; }
+  if ($('entryArea') && $('entryArea').style.display === 'none') { beep(false); toast('Select Ram Mandir or Factory first'); return; }
+  if ($('qtyBd').classList.contains('open')) {
+    var q = parseFloat($('popQty').value);
+    if (!isNaN(q) && q > 0) confirmQty(); else closeQty();
+  }
+  hideSugg();
+  onCode(code);
+}
+document.addEventListener('keydown', function (e) {
+  if (e.ctrlKey || e.altKey || e.metaKey) return;
+  var now = Date.now();
+  if (e.key === 'Enter' || e.key === 'Tab') {
+    if (KB.buf && kbIsScan() && now - KB.times[KB.times.length - 1] < 200) {
+      e.preventDefault(); e.stopPropagation(); kbFire(); return;
+    }
+    kbReset(); return;
+  }
+  if (e.key.length !== 1) return;
+  if (KB.times.length && now - KB.times[KB.times.length - 1] > 300) kbReset(); // long pause -> new sequence
+  KB.buf += e.key; KB.times.push(now); KB.target = e.target;
+  clearTimeout(KB.timer);
+  // scanners that do not send Enter: fire after a short pause if it was fast typing
+  KB.timer = setTimeout(function () { if (kbIsScan() && KB.buf.length >= 6) kbFire(); else kbReset(); }, 120);
+}, true);
 
-    function esc(s){ return String(s).replace(/[&<>"]/g, function(c){ return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]; }); }
+/* ============ AUTO UPDATE (same link, always latest page) ============
+   On every open, the page quietly downloads the latest index.html from GitHub (bypassing the browser cache).
+   If its APP_VERSION is newer, the cached copy is refreshed and the page reloads once — no link change needed. */
+var APP_VERSION = '2026-12-13.1';
+(function autoUpdate() {
+  try {
+    if (location.protocol.indexOf('http') !== 0 || !window.fetch) return;
+    var url = location.origin + location.pathname;
+    fetch(url + '?nocache=' + Date.now(), { cache: 'no-store' }).then(function (r) { return r.text(); }).then(function (txt) {
+      var m = txt.match(/var APP_VERSION = '([^']+)'/);
+      if (!m || m[1] === APP_VERSION) return;
+      var key = 'vb_updated_to_' + m[1];
+      if (sessionStorage.getItem(key)) return; // already tried once in this session
+      sessionStorage.setItem(key, '1');
+      // refresh the browser's cached copy of the same link, then reload it
+      Promise.all([fetch(location.href, { cache: 'reload' }), fetch(url, { cache: 'reload' })]).catch(function () {}).then(function () { location.reload(); });
+    }).catch(function () {});
+  } catch (e) {}
+})();
 
-    function render(){
-      $("count-tag").innerText = batch.length + " Items";
-      $("t-items").innerText = batch.length;
-      var kg = 0, pcs = 0;
-      batch.forEach(function(b){ var u = unitOf(b.unit), q = Number(b.qty)||0; if (u === "pcs") pcs += q; else if (u === "g") kg += q/1000; else kg += q; });
-      $("t-kg").innerText = Math.round(kg*1000)/1000;
-      $("t-pcs").innerText = pcs;
-      if (!batch.length){
-        $("hist").innerHTML = '<div class="empty">No entries in current outward batch yet.</div>';
-        $("split-mini").innerHTML = "No items scanned yet.";
-        return;
-      }
-      var h = "", m = "";
-      batch.forEach(function(e, i){
-        h += '<div class="row"><div class="l"><strong>' + esc(e.product) + '</strong><span style="color:var(--text-soft);font-size:11px">Code: ' + esc(e.barcode) + ' | ' + esc(e.category) + '</span></div>' +
-             '<div class="r"><span class="qty">' + esc(fmtQty(e.qty, e.unit)) + '</span><button class="del" type="button" onclick="delItem(' + i + ')">✕</button></div></div>';
-        m += '<div style="padding:4px 0;border-bottom:1px solid #EFE9DE;display:flex;justify-content:space-between"><span><strong>' + esc(e.product) + '</strong> (' + esc(e.barcode) + ')</span><span style="font-weight:700;color:var(--c)">' + esc(fmtQty(e.qty, e.unit)) + '</span></div>';
-      });
-      $("hist").innerHTML = h; $("split-mini").innerHTML = m;
-    }
-
-    /* ---------- CAMERA (Quagga) ---------- */
-    var camOn = false;
-    function initQuagga(fm){
-      Quagga.init({
-        inputStream:{ name:"Live", type:"LiveStream", target:$("scanner-viewport"),
-          constraints:{ facingMode:fm, width:{min:640, ideal:1280}, height:{min:480, ideal:720} } },
-        locator:{ patchSize:"medium", halfSample:true },
-        decoder:{ readers:["code_128_reader","ean_reader","code_39_reader","upc_reader"] }
-      }, function(err){
-        if (err){
-          if (typeof fm === "object") return initQuagga("environment");
-          if (fm === "environment") return initQuagga("user");
-          alert("Unable to open camera. Please check camera permissions."); return;
-        }
-        Quagga.start(); camOn = true;
-      });
-    }
-    function onHit(r){
-      if (!camOn || onCooldown) return;
-      var c = r && r.codeResult && r.codeResult.code;
-      if (c){ startLock(); handleScan(c); }
-    }
-    function openCamera(){
-      if ($("scanner-modal").classList.contains("active")) return;
-      onCooldown = false;
-      $("scanner-modal").classList.add("active");
-      setTimeout(function(){ initQuagga({ exact:"environment" }); Quagga.onDetected(onHit); }, 200);
-    }
-    function closeCamera(){
-      camOn = false; onCooldown = false;
-      try{ Quagga.offDetected(onHit); Quagga.stop(); }catch(e){}
-      $("scanner-modal").classList.remove("active");
-    }
-
-    /* ---------- SAVE (chunked, same Transfer No for whole batch) ---------- */
-    function makeTransferNo(){
-      var d = new Date(), p = function(n){ return (n<10?"0":"") + n; };
-      return "OUT-" + d.getFullYear() + p(d.getMonth()+1) + p(d.getDate()) + "-" + p(d.getHours()) + p(d.getMinutes()) + p(d.getSeconds());
-    }
-
-    async function saveBatch(){
-      if (!batch.length){ setStatus("Outward batch is empty.", "error"); return; }
-      if (!confirm("Save " + batch.length + " items as Outward: Ram Mandir ➜ Vishrambagh?")) return;
-      var btn = $("save-btn"); btn.disabled = true;
-      var toSend = batch.slice().reverse();     // oldest first = scan order
-      var chunks = [];
-      for (var i = 0; i < toSend.length; i += SAVE_CHUNK_SIZE) chunks.push(toSend.slice(i, i + SAVE_CHUNK_SIZE));
-      var tNo = makeTransferNo(), who = $("scanned-by").value.trim(), saved = 0;
-      setStatus("Uploading... (0/" + toSend.length + ")", "");
-
-      for (var c = 0; c < chunks.length; c++){
-        try {
-          var r = await apiSave(chunks[c], tNo, who);
-          if (!(r && r.success)) throw new Error(r && r.error ? r.error : "Save failed");
-          saved += chunks[c].length;
-          setStatus("Uploading... (" + saved + "/" + toSend.length + ")", "");
-        } catch (err){
-          batch = toSend.slice(saved).reverse();
-          persist(); render();
-          setStatus("⚠️ Saved " + saved + "/" + toSend.length + ". Remaining items kept — tap Save again. (" + err.message + ")", "error");
-          btn.disabled = false; return;
-        }
-      }
-      alert("✅ Outward " + tNo + " saved: " + saved + " items (Ram Mandir ➜ Vishrambagh)");
-      batch = []; persist(); render();
-      setStatus("Saved transfer " + tNo, "success");
-      loadHistory();
-      btn.disabled = false;
-    }
-
-    /* ---------- MANUAL ENTRY (searchable dropdown) ---------- */
-    var PRODUCTS_KEY = "raghuvir_outward_products_v3";
-    var products = [], mSelected = null, mMatches = [], mHl = -1;
-
-    function loadProducts(force){
-      try{ var c = JSON.parse(localStorage.getItem(PRODUCTS_KEY) || "[]"); if (c.length){ products = c; mInfo(); } }catch(e){}
-      if (APPS_SCRIPT_URL.indexOf("script.google.com") === -1) return;
-      $("m-info").innerText = "Loading item list...";
-      jsonp({ action:"getProducts" }, 90000).then(function(r){
-        if (r && r.success){ products = r.data || []; buildIndex(); try{ localStorage.setItem(PRODUCTS_KEY, JSON.stringify(products)); }catch(e){} mInfo(); }
-        else $("m-info").innerText = "List load failed: " + (r && r.message || "");
-      }).catch(function(){ $("m-info").innerText = products.length ? (products.length + " items (offline copy)") : "List load failed — Refresh dabao"; });
-    }
-    function mInfo(){ buildIndex(); $("m-info").innerText = products.length + " items available"; }
-
-    function mFilter(){
-      var q = $("m-search").value.trim().toLowerCase();
-      if (mSelected && $("m-search").value !== mLabel(mSelected)) mSelected = null;
-      mMatches = (q ? products.filter(function(p){
-        return p.name.toLowerCase().indexOf(q) !== -1 || String(p.barcode).toLowerCase().indexOf(q) !== -1 || String(p.category).toLowerCase().indexOf(q) !== -1;
-      }) : products).slice(0, 60);
-      mHl = -1;
-      var box = $("m-list");
-      if (!mMatches.length){ box.innerHTML = '<div class="mopt" style="color:#888">No item found</div>'; box.classList.add("open"); return; }
-      box.innerHTML = mMatches.map(function(p, i){
-        return '<div class="mopt" data-i="' + i + '" onmousedown="mPick(' + i + ')">' + esc(p.name) + '<small>Code: ' + esc(p.barcode || "-") + ' | ' + esc(p.category) + (p.unit ? ' | ' + esc(p.unit) : '') + '</small></div>';
-      }).join("");
-      box.classList.add("open");
-    }
-    function mLabel(p){ return p.name + " (" + (p.barcode || "-") + ")"; }
-    function mPick(i){
-      mSelected = mMatches[i];
-      $("m-search").value = mLabel(mSelected);
-      $("m-list").classList.remove("open");
-      var pu = isPcs(mSelected.unit);
-      $("m-qty").placeholder = pu ? "Qty (Pcs)" : "Weight (" + unitOf(mSelected.unit) + ")";
-      $("m-qty").step = pu ? "1" : "any";
-      $("m-qty").focus();
-    }
-    function mKey(e){
-      var opts = $("m-list").querySelectorAll(".mopt[data-i]");
-      if (e.key === "ArrowDown" || e.key === "ArrowUp"){
-        e.preventDefault();
-        mHl = Math.max(0, Math.min(opts.length - 1, mHl + (e.key === "ArrowDown" ? 1 : -1)));
-        opts.forEach(function(o, k){ o.classList.toggle("hl", k === mHl); });
-        if (opts[mHl]) opts[mHl].scrollIntoView({ block:"nearest" });
-      } else if (e.key === "Enter"){
-        e.preventDefault();
-        if (mHl >= 0) mPick(mHl); else if (mMatches.length === 1) mPick(0);
-      } else if (e.key === "Escape") $("m-list").classList.remove("open");
-    }
-    document.addEventListener("click", function(e){ if (!e.target.closest(".msel")) $("m-list").classList.remove("open"); });
-
-    function mAdd(){
-      if (!mSelected){ alert("Pehle list se item select karo."); $("m-search").focus(); return; }
-      var q = parseFloat($("m-qty").value);
-      if (isNaN(q) || q <= 0){ alert("Valid weight / quantity daalo."); $("m-qty").focus(); return; }
-      if (isPcs(mSelected.unit) && q % 1 !== 0){ alert("Pcs item hai — poori sankhya daalo (jaise 1, 2, 10)."); $("m-qty").focus(); return; }
-      current = { barcode: mSelected.barcode, product: mSelected.name, category: mSelected.category, unit: unitOf(mSelected.unit) };
-      addItem(q);
-      mSelected = null; $("m-search").value = ""; $("m-qty").value = ""; $("m-qty").placeholder = "Qty";
-      $("m-search").focus();
-    }
-
-    function popToManual(){
-      popCancel();
-      $("m-search").value = "";
-      document.getElementById("manual-card").scrollIntoView({ behavior:"smooth", block:"center" });
-      setTimeout(function(){ $("m-search").focus(); mFilter(); }, 300);
-    }
-
-
-    /* ---------- HISTORY + MODIFY ---------- */
-    var historyData = [], openCards = {};
-    function loadHistory(){
-      if (APPS_SCRIPT_URL.indexOf("script.google.com") === -1) return;
-      $("h-list").innerHTML = '<div class="empty">Loading history...</div>';
-      jsonp({ action:"getHistory", days: $("h-days").value }, 60000).then(function(r){
-        if (!(r && r.success)) throw new Error(r && r.message || "failed");
-        historyData = r.data || []; renderHistory();
-      }).catch(function(e){ $("h-list").innerHTML = '<div class="empty">History load nahi hui: ' + esc(e.message) + ' — Refresh dabao</div>'; });
-    }
-    function renderHistory(){
-      var q = $("h-search").value.trim().toLowerCase(), html = "", nT = 0, nPend = 0;
-      historyData.forEach(function(g, gi){
-        var items = g.items.filter(function(it){ return !q || it.item.toLowerCase().indexOf(q) !== -1 || it.barcode.toLowerCase().indexOf(q) !== -1 || g.transferNo.toLowerCase().indexOf(q) !== -1; });
-        if (!items.length) return;
-        nT++; if (!g.received) nPend++;
-        var kg = 0, pcs = 0;
-        g.items.forEach(function(it){ if (isPcs(it.unit)) pcs += Number(it.qty)||0; else kg += Number(it.qty)||0; });
-        var tot = [g.items.length + " items", kg ? (Math.round(kg*1000)/1000) + " kg" : "", pcs ? pcs + " pcs" : ""].filter(Boolean).join(" · ");
-        html += '<div class="tr-card' + (openCards[g.transferNo] ? ' open' : '') + '" id="tc-' + gi + '">' +
-          '<div class="tr-head" onclick="toggleCard(' + gi + ')"><div><b>' + esc(g.transferNo) + '</b><small>' + esc(g.time) + (g.by ? ' · ' + esc(g.by) : '') + ' · ' + tot + '</small></div>' +
-          (g.received ? '<span class="badge ok">✅ Received</span>' : '<span class="badge pend">⏳ Pending</span>') + '</div><div class="tr-body">';
-        items.forEach(function(it){
-          var right;
-          if (it.locked){
-            var rv = it.recv || {};
-            right = '<div class="lock">🔒 ' + esc(rv.status || "Received") + (rv.by ? '<br><span style="font-weight:500">' + esc(rv.by) + (rv.at ? ' · ' + esc(rv.at) : '') + '</span>' : '') + '</div>';
-          } else {
-            right = '<div class="hact"><button class="ibtn edit" type="button" onclick="editHist(' + gi + ',' + it.row + ')">✏️</button>' +
-                    '<button class="ibtn delb" type="button" onclick="delHist(' + gi + ',' + it.row + ')">🗑</button></div>';
-          }
-          html += '<div class="hrow"><div><strong>' + esc(it.item) + '</strong><small>Code: ' + esc(it.barcode) + ' · <b>' + esc(fmtQty(it.qty, it.unit)) + '</b>' +
-                  (it.modified ? ' · ✏️ ' + esc(it.modified) : '') + '</small></div>' + right + '</div>';
-        });
-        html += '</div></div>';
-      });
-      $("h-list").innerHTML = html || '<div class="empty">Is period me koi outward nahi.</div>';
-      $("h-sum").innerText = nT + " transfers · " + nPend + " pending";
-    }
-    function toggleCard(gi){
-      var g = historyData[gi]; openCards[g.transferNo] = !openCards[g.transferNo];
-      $("tc-" + gi).classList.toggle("open");
-    }
-    function findHist(gi, row){
-      var g = historyData[gi]; if (!g) return null;
-      for (var i = 0; i < g.items.length; i++) if (g.items[i].row === row) return { g:g, it:g.items[i] };
-      return null;
-    }
-    function editHist(gi, row){
-      var f = findHist(gi, row); if (!f) return;
-      var it = f.it;
-      var v = prompt(it.item + "\nAbhi: " + fmtQty(it.qty, it.unit) + "\n\nNayi " + (isPcs(it.unit) ? "quantity (Pcs)" : "weight (" + unitOf(it.unit) + ")") + " daalo:", it.qty);
-      if (v === null) return;
-      var q = parseFloat(v);
-      if (isNaN(q) || q <= 0){ alert("Valid quantity daalo."); return; }
-      if (isPcs(it.unit) && q % 1 !== 0){ alert("Pcs item hai — poori sankhya daalo."); return; }
-      if (q === Number(it.qty)) return;
-      setStatus("Updating " + it.item + "...", "");
-      jsonp({ action:"editRow", row:row, transferNo:f.g.transferNo, item:it.item, oldQty:it.qty, newQty:q, user:$("scanned-by").value.trim() }, 60000)
-        .then(function(r){
-          if (r && r.success){ setStatus("✅ Updated: " + it.item + " → " + fmtQty(q, it.unit), "success"); }
-          else { alert(r && r.error || "Update nahi hua"); setStatus("⚠️ " + (r && r.error || "Update failed"), "error"); }
-          loadHistory();
-        }).catch(function(e){ alert("Network error: " + e.message); });
-    }
-    function delHist(gi, row){
-      var f = findHist(gi, row); if (!f) return;
-      var it = f.it;
-      if (!confirm("Delete karna hai?\n\n" + it.item + " — " + fmtQty(it.qty, it.unit) + "\nTransfer: " + f.g.transferNo)) return;
-      setStatus("Deleting " + it.item + "...", "");
-      jsonp({ action:"deleteRow", row:row, transferNo:f.g.transferNo, item:it.item, oldQty:it.qty, user:$("scanned-by").value.trim() }, 60000)
-        .then(function(r){
-          if (r && r.success){ setStatus("🗑 Deleted: " + it.item, "success"); }
-          else { alert(r && r.error || "Delete nahi hua"); setStatus("⚠️ " + (r && r.error || "Delete failed"), "error"); }
-          loadHistory();
-        }).catch(function(e){ alert("Network error: " + e.message); });
-    }
-
-    function setStatus(msg, cls){ $("status").innerText = msg; $("status").className = "status " + (cls||""); }
-    function persist(){ try{ localStorage.setItem(STORAGE_KEY, JSON.stringify(batch)); }catch(e){} }
-    function saveName(){ try{ localStorage.setItem(NAME_KEY, $("scanned-by").value.trim()); }catch(e){} }
-
-    (function init(){
-      try{
-        var s = JSON.parse(localStorage.getItem(STORAGE_KEY) || "[]");
-        if (Array.isArray(s) && s.length){ batch = s; setStatus("Restored " + s.length + " unsaved item(s).", "success"); }
-        $("scanned-by").value = localStorage.getItem(NAME_KEY) || "";
-      }catch(e){}
-      render(); drawIdle(); loadProducts(false); loadHistory();
-      if (APPS_SCRIPT_URL.indexOf("script.google.com") === -1)
-        setStatus("⚠️ APPS_SCRIPT_URL not set in index.html — lookup/save will not work.", "error");
-    })();
-  </script>
+/* ============ START ============ */
+(function () {
+  var P = PAGES[PAGE];
+  document.title = P.title; $('ttl').textContent = P.title;
+  if (API_URL.indexOf('PASTE_') === 0) { $('view').innerHTML = '<div class="msg err">API_URL is not set in index.html</div>'; return; }
+  // ?challan=CH-O-0001 -> show only that challan (Print link from the sheet)
+  var chq = new URLSearchParams(location.search).get('challan');
+  if (chq) {
+    document.title = 'Challan ' + chq; $('ttl').textContent = 'Challan ' + chq; $('tabs').innerHTML = '';
+    $('view').innerHTML = '<div class="empty">Loading challan...</div>';
+    api('getChallan', chq).then(function (c) { $('view').innerHTML = ''; showChallans([c]); })
+      .catch(function (e) { $('view').innerHTML = '<div class="msg err">' + esc(e.message) + '</div>'; });
+    return;
+  }
+  if (PAGE === 'admin') document.body.classList.add('admin');
+  if (PAGE === 'report' || PAGE === 'admin') { document.documentElement.style.setProperty('--acc', 'var(--navy)'); document.querySelector('.top').style.background = 'var(--navy)'; }
+  else loadItems();
+  openTab(P.tabs[0][0]);
+})();
+</script>
 </body>
 </html>
